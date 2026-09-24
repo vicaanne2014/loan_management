@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+!.env.example
+
+# dokumen & kertas kerja bisnis TIDAK ikut repo (sumber seeder dibaca dari luar folder ini)
+*.xlsx
+*.xls
+*.docx
+*.pdf
