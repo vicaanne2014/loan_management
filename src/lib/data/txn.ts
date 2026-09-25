@@ -11,7 +11,7 @@ import { FACILITY_COLS, TRANCHE_COLS, TXN_COLS, type Facility, type Tranche, typ
 import type { Session } from "@/lib/session";
 import { money } from "@/lib/format";
 
-const D = (v: string | number | null | undefined) => new Decimal(v ?? 0);
+const D = (v: string | number | null | undefined) => new Decimal(v === "" || v === null || v === undefined ? 0 : v);
 
 export async function getFacility(id: string): Promise<Facility | null> {
   const { data } = await db().from("v_facility_position").select(FACILITY_COLS).eq("id", id).maybeSingle();
@@ -194,11 +194,15 @@ export async function previewTransaction(input: TxnInput): Promise<Preview> {
     if (closes) warnings.push(`Pelunasan ini menutup tranche #${tr.tranche_no}: basis bunga = sisa tranche.`);
   }
 
+  const isNumeric = (v: string) => /^-?\d*\.?\d+$/.test(v.trim());
   if (input.baseOverride && !input.baseOverride.reason) errors.push("Basis bunga manual wajib disertai alasan.");
+  if (input.baseOverride?.amount && !isNumeric(input.baseOverride.amount)) errors.push("Basis bunga manual harus berupa angka.");
 
   // rate
   let rate: (ResolvedRate & { manual: boolean }) | null = null;
-  if (input.manualRate?.rate) {
+  if (input.manualRate?.rate && !isNumeric(input.manualRate.rate)) {
+    errors.push("Rate manual harus berupa angka desimal, mis. 0.0533352 (gunakan titik, bukan koma).");
+  } else if (input.manualRate?.rate) {
     rate = {
       rate: D(input.manualRate.rate).toString(), rateBasedDate: input.manualRate.rateBasedDate || input.disbursementDate,
       tenor: tenorForDays(input.days, threshold), requestedDate: input.disbursementDate, staleDays: 0, backfilled: false, manual: true,
