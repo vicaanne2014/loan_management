@@ -111,3 +111,6 @@ export const SEGMENT_LABEL: Record<string, string> = {
 };
 export const PARTY_TYPE_LABEL: Record<string, string> = { SUBSIDIARY: "Subsidiary", ASSOCIATE: "Associate" };
 export const FACILITY_TYPE_LABEL: Record<string, string> = { REVOLVING: "Revolving", TERM_LOAN: "Term Loan" };
+
+/** Bank Loan Non-Cash (bank garansi, LC) — OQ-27, monitoring murni tanpa approval/bunga. */
+export const NONCASH_TYPE_LABEL: Record<string, string> = { BANK_GARANSI: "Bank Garansi", LC: "Letter of Credit (LC)" };

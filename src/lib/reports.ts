@@ -279,6 +279,32 @@ export const REPORTS: ReportDef[] = [
     },
   },
   {
+    id: "RPT-15", name: "Bank Loan Non-Cash Report", desc: "Daftar bank garansi & LC aktif, nilai jaminan, dan jatuh tempo — monitoring murni, bukan pembayaran.",
+    formats: ["xlsx"], audience: "Treasury", category: "Bank & Leasing", source: "asumsi", filters: ["ccy", "status"],
+    run: async (f) => {
+      let q = db().from("bank_noncash_facility").select("instrument_type, instrument_number, beneficiary_name, guarantee_amount::text, currency_code, issue_date, expiry_date, status, released_date, bank(name)").eq("is_deleted", false);
+      if (f.ccy) q = q.eq("currency_code", f.ccy);
+      if (f.status) q = q.eq("status", f.status);
+      const { data } = await q.order("expiry_date");
+      const t = today();
+      type R = { instrument_type: string; instrument_number: string; beneficiary_name: string; guarantee_amount: string; currency_code: string; issue_date: string; expiry_date: string; status: string; released_date: string | null; bank: { name: string } };
+      return {
+        columns: [
+          { header: "Bank", key: "bank", width: 28 }, { header: "Jenis", key: "type" }, { header: "No. Instrumen", key: "no", width: 22 },
+          { header: "Customer/Beneficiary", key: "party", width: 32 }, { header: "Nilai Jaminan", key: "amt", type: MONEY, width: 18 }, { header: "Mata Uang", key: "ccy" },
+          { header: "Terbit", key: "issue", type: "date" }, { header: "Jatuh Tempo", key: "expiry", type: "date" }, { header: "Sisa hari", key: "days", type: "int" },
+          { header: "Status", key: "status" }, { header: "Tanggal Selesai", key: "released", type: "date" },
+        ],
+        rows: ((data ?? []) as unknown as R[]).map((n) => ({
+          bank: n.bank.name, type: n.instrument_type === "LC" ? "Letter of Credit" : "Bank Garansi", no: n.instrument_number, party: n.beneficiary_name,
+          amt: n.guarantee_amount, ccy: n.currency_code, issue: n.issue_date, expiry: n.expiry_date,
+          days: n.status === "ACTIVE" ? daysBetween(t, n.expiry_date) : 0, status: n.status, released: n.released_date,
+        })),
+        totals: ["amt"], note: "Modul Bank Loan Non-Cash berbasis ASUMSI (OQ-27) — tidak ada approval maupun perhitungan bunga, murni monitoring.",
+      };
+    },
+  },
+  {
     id: "RPT-12", name: "WHT Report", desc: "Rekap withholding tax atas bunga per periode untuk pelaporan pajak.",
     formats: ["xlsx"], audience: "Tim Pajak, PIC Invoice", category: "Pajak", source: "turunan", filters: ["from", "to", "party", "ccy"], required: ["from", "to"],
     run: async (f) => {

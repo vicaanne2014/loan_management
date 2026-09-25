@@ -136,6 +136,57 @@ export async function deleteBankLoan(fd: FormData) {
   });
 }
 
+// ================================================================ BANK LOAN NON-CASH (bank garansi, LC) — OQ-27
+// Murni monitoring: TIDAK ada approval gate, TIDAK ada perhitungan bunga. Lihat docs/OPEN-QUESTIONS.md OQ-27.
+export async function createNonCash(_: FormState, fd: FormData): Promise<FormState> {
+  const s = await requirePermission("facility.write");
+  let id = "";
+  try {
+    const row = {
+      bank_id: str(fd, "bank_id"), instrument_type: str(fd, "instrument_type"), instrument_number: str(fd, "instrument_number"),
+      beneficiary_name: str(fd, "beneficiary_name"), guarantee_amount: num(fd, "guarantee_amount"), currency_code: str(fd, "currency_code"),
+      issue_date: str(fd, "issue_date"), expiry_date: str(fd, "expiry_date"), status: "ACTIVE",
+      notes: str(fd, "notes") || null, created_by: s.user.id,
+    };
+    if (!row.bank_id || !row.instrument_number || !row.beneficiary_name || !row.guarantee_amount || !row.issue_date || !row.expiry_date) {
+      throw new Error("Bank, nomor instrumen, customer/beneficiary, nilai jaminan, dan tanggal wajib diisi.");
+    }
+    if (row.expiry_date <= row.issue_date) throw new Error("Tanggal jatuh tempo harus setelah tanggal terbit.");
+    const { data, error } = await db().from("bank_noncash_facility").insert(row).select("id").single();
+    if (error) throw new Error(error.message.includes("ux_bank_noncash_facility") ? "Nomor instrumen sudah dipakai." : error.message);
+    id = data.id;
+    const doc = fd.get("file_instrument") as File;
+    if (doc?.size) await storeAttachment({ file: doc, entityType: "BANK_NONCASH", entityId: id, category: "INSTRUMENT", userId: s.user.id });
+  } catch (e) {
+    return { error: errMsg(e) };
+  }
+  revalidatePath("/bank-loans/noncash");
+  redirect(`/bank-loans/noncash/${id}?ok=${encodeURIComponent("Instrumen non-cash tersimpan.")}`);
+}
+
+export async function releaseNonCash(fd: FormData) {
+  const s = await requirePermission("facility.write");
+  const id = str(fd, "id");
+  await act(`/bank-loans/noncash/${id}`, async () => {
+    const reason = str(fd, "reason");
+    if (!reason) throw new Error("Alasan/catatan pencairan atau berakhirnya instrumen wajib diisi.");
+    const released = str(fd, "released_date") || new Date().toISOString().slice(0, 10);
+    await db().from("bank_noncash_facility").update({
+      status: "RELEASED", released_date: released, released_reason: reason, updated_at: new Date().toISOString(), updated_by: s.user.id,
+    }).eq("id", id);
+    return "Instrumen ditandai selesai/dicairkan.";
+  });
+}
+
+export async function deleteNonCash(fd: FormData) {
+  const s = await requirePermission("facility.write");
+  await act("/bank-loans/noncash", async () => {
+    const id = str(fd, "id");
+    await db().from("bank_noncash_facility").update({ is_deleted: true, status: "CANCELLED", updated_at: new Date().toISOString(), updated_by: s.user.id }).eq("id", id);
+    return "Instrumen dihapus (soft delete).";
+  });
+}
+
 // ================================================================ LEASING
 function leasingSchedule(start: string, financed: string, months: number, annualRate: string, method: string) {
   const out: { installment_no: number; due_date: string; principal: string; interest: string }[] = [];

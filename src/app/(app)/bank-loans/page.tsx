@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Decimal from "decimal.js";
-import { Plus } from "lucide-react";
+import { Plus, ShieldCheck } from "lucide-react";
 import { pageGuard, hasPerm } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/today";
@@ -20,11 +20,17 @@ export default async function BankLoans() {
   return (
     <>
       <PageHeader crumbs={[{ label: "Bank Loan" }]} title="Bank Loan"
-        actions={hasPerm(s, "facility.write") && <LinkButton href="/bank-loans/new"><Plus size={16} /> Bank Loan Baru</LinkButton>} />
+        actions={
+          <>
+            <LinkButton href="/bank-loans/noncash" variant="outline"><ShieldCheck size={16} /> Non-Cash (Bank Garansi/LC)</LinkButton>
+            {hasPerm(s, "facility.write") && <LinkButton href="/bank-loans/new"><Plus size={16} /> Bank Loan Baru</LinkButton>}
+          </>
+        } />
       <div className="mb-5">
         <Notice tone="yellow" title="Requirement belum final (ASUMSI)">
-          PAMA sebagai <b>peminjam</b>. Bunga <b>tidak dihitung ulang</b> sistem — jadwal mengikuti dokumen bank. Monitoring memakai hari kalender aktual (28/29/30/31).
-          Field detail perlu dikonfirmasi lewat workshop sebelum dipakai produksi.
+          PAMA sebagai <b>peminjam</b> dalam bentuk tunai (cash loan). Bunga <b>tidak dihitung ulang</b> sistem — jadwal mengikuti dokumen bank. Monitoring memakai hari kalender aktual (28/29/30/31).
+          Field detail perlu dikonfirmasi lewat workshop sebelum dipakai produksi. Untuk fasilitas <b>non-cash</b> (bank garansi, LC) yang tidak melibatkan pencairan dana, lihat{" "}
+          <Link href="/bank-loans/noncash" className="underline">Bank Loan Non-Cash</Link>.
         </Notice>
       </div>
       <Card className="p-5">

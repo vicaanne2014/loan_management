@@ -16,6 +16,7 @@ Dibangun dengan **Next.js 16 + Supabase**, tampilan mengikuti PamaFix (login →
 2. Buka **SQL Editor**, jalankan berurutan:
    - `supabase/migrations/20260924000001_schema.sql` — tabel, view posisi, trigger audit, fungsi posting/reversal, RLS
    - `supabase/migrations/20260924000002_storage.sql` — bucket privat `documents` untuk lampiran
+   - `supabase/migrations/20260925000001_noncash_bank_loan.sql` — tabel Bank Loan Non-Cash (bank garansi/LC, OQ-27)
    - `supabase/seed.sql` — user demo, master, rate historis, kertas kerja 234004, data demo lain
 
    Atau dengan Supabase CLI: `supabase link --project-ref <ref>` lalu `supabase db reset --linked` (menjalankan migrasi + seed).
@@ -67,9 +68,10 @@ Seluruh akun meniru user hasil sinkronisasi PamaFix. Password semua akun: **`Pam
 | Dashboard | 9 widget + *Tugas Saya* + *Kesehatan Sistem*, **disaring per role** | — |
 | Master Data | Related Party (milik SAP: **tanpa Tambah/Hapus**), Reference Rate (NULL ≠ 0), Konfigurasi (berlaku prospektif) | — |
 | Intercompany Loan | Ringkasan, Fasilitas (wizard gate Borrowing → BoC → Detail), Kertas Kerja, Tranche, Amandemen, Di luar PAMA | **Posting transaksi** — Treasury Manager |
-| Bank Loan / Leasing | Agreement/kontrak + jadwal + realisasi (**ASUMSI** — requirement belum final) | — |
-| Monitoring | Jatuh tempo & overdue, **Antrean Tagihan Bunga**, Log Pengingat R1–R8 | **Tagihan bunga** — PIC Invoice |
-| Laporan | 13 laporan berkolom tetap (RPT-11 Penalty dicoret) — Excel & PDF | — |
+| Bank Loan (Cash) / Leasing | Agreement/kontrak + jadwal + realisasi (**ASUMSI** — requirement belum final) | — |
+| Bank Loan Non-Cash *(baru)* | Bank garansi & LC — **murni monitoring**: nilai jaminan + jatuh tempo, tanpa pencairan dana (**ASUMSI**, lihat OQ-27) | **Tidak ada** |
+| Monitoring | Jatuh tempo & overdue (termasuk instrumen non-cash), **Antrean Tagihan Bunga**, Log Pengingat R1–R8 | **Tagihan bunga** — PIC Invoice |
+| Laporan | 14 laporan berkolom tetap (RPT-11 Penalty dicoret, **RPT-15 Bank Loan Non-Cash baru**) — Excel & PDF | — |
 | Administrasi | User & Role (**baca-saja**, sync PamaFix), Jejak Audit, Monitoring Integrasi, Job | — |
 
 Hanya ada **dua titik approval**. Gate Borrowing/BoC pada fasilitas adalah *gerbang kelengkapan* (ceklis + lampiran + log), bukan workflow.
@@ -131,6 +133,7 @@ Untuk produksi, ganti isi fungsi di `src/lib/jobs.ts` dengan panggilan API sungg
   **INDONIA adalah data dummy.** Tanggal akhir fasilitas 234004 tidak ada di kertas kerja — diasumsikan 30 Jun 2027.
 - **Email** pengingat disimulasikan (tercatat di log, tidak dikirim).
 - **Bank Loan & Leasing** berbasis asumsi — workshop dulu sebelum dipakai.
+- **Bank Loan Non-Cash (bank garansi/LC)** — ditambahkan dari demo prototype 25 Sep 2026 (`docs/transcribe2.md`, OQ-27). Field masih asumsi awal, menunggu contoh dokumen dari Treasury (DP-15). Migrasi: `supabase/migrations/20260925000001_noncash_bank_loan.sql`.
 - **Logo & foto** dibuat ulang sementara; letakkan aset resmi di `public/brand/` (lihat `src/components/brand.tsx`).
 - Warna & font PamaFix dikumpulkan di `src/app/globals.css` (token `--pama-*`).
 

@@ -21,6 +21,8 @@ alter table bank_loan disable trigger trg_audit_bank_loan;
 alter table bank_repayment_schedule disable trigger trg_audit_bank_repayment_schedule;
 alter table leasing_contract disable trigger trg_audit_leasing_contract;
 alter table leasing_installment disable trigger trg_audit_leasing_installment;
+-- Ditambahkan manual (bukan dari generate-seed.py) — bank_noncash_facility bukan bagian perhitungan_loan.xlsx. Lihat OQ-27.
+alter table bank_noncash_facility disable trigger trg_audit_bank_noncash_facility;
 
 -- Akun login (Supabase Auth) — mensimulasikan akun PamaFix
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -3035,6 +3037,12 @@ insert into bank_repayment_schedule (id, bank_loan_id, installment_no, due_date,
   ('bb55a5bd-a648-50de-90ea-8ebb087b5f71', '46585871-763a-587d-ab52-5a922b9d79bb', 19, '2030-04-01', '50000000000', '1812500000.0000', null, null, null, null),
   ('7122d6cd-2347-5bc4-a1fd-fb517078cbd7', '46585871-763a-587d-ab52-5a922b9d79bb', 20, '2030-07-01', '50000000000', '916319444.4444', null, null, null, null);
 
+-- Bank Loan Non-Cash (bank garansi, LC) — OQ-27, monitoring murni, tanpa approval/bunga.
+-- Data demo: satu bank garansi jatuh tempo dekat (untuk uji reminder), satu LC jangka panjang.
+insert into bank_noncash_facility (id, bank_id, instrument_type, instrument_number, beneficiary_name, guarantee_amount, currency_code, issue_date, expiry_date, status, notes, created_by) values
+  ('1a2b3c4d-5e6f-5a7b-8c9d-0e1f2a3b4c5d', 'f60244dc-fda9-5cb5-a0a8-093773050a55', 'BANK_GARANSI', 'MDR/BG/2026/00871', 'PT Adaro Energy Indonesia Tbk (customer)', '15000000000', 'IDR', '2026-01-10', '2026-10-10', 'ACTIVE', 'Data demo — field & requirement belum final (ASUMSI), lihat OQ-27.', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695'),
+  ('2b3c4d5e-6f7a-5b8c-9d0e-1f2a3b4c5d6e', '86c1e0d4-d912-5fcb-8477-8fa637e751d0', 'LC', 'BCA/LC/2025/00214', 'Komatsu Ltd. (supplier alat berat)', '4200000', 'USD', '2025-11-01', '2027-11-01', 'ACTIVE', 'Data demo — field & requirement belum final (ASUMSI), lihat OQ-27.', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
+
 insert into leasing_contract (id, lessor_id, contract_number, asset_description, asset_serial, fixed_asset_number, currency_code, acquisition_value, down_payment, financed_amount, tenor_months, interest_rate, start_date, status, created_by) values
   ('7dccd3f2-0dc8-5184-9af1-094bcb73c0f1', '4c9eebb5-84a3-5da7-99f2-d39ce9803f7b', 'KAF/PAMA/2025/0087', 'Komatsu HD785-7 Dump Truck (2 unit)', 'HD785-7-J21887, J21890', 'FA-500120887', 'USD', '3200000', '640000', '2560000', 36, '0.0690', '2025-03-01', 'ACTIVE', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695'),
   ('4e51aeab-d867-59ee-8db6-cbe490bcbad4', 'd7a9e2ca-433d-5f57-a8ea-7ff741a32da2', 'ASF/FLT/2026/0412', 'Toyota Hilux Double Cabin (12 unit) — kendaraan site', 'MR0HA3CD-2026-B12', 'FA-500134412', 'IDR', '7440000000', '1488000000', '5952000000', 24, '0.0795', '2026-02-01', 'ACTIVE', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
@@ -3274,4 +3282,5 @@ alter table bank_loan enable trigger trg_audit_bank_loan;
 alter table bank_repayment_schedule enable trigger trg_audit_bank_repayment_schedule;
 alter table leasing_contract enable trigger trg_audit_leasing_contract;
 alter table leasing_installment enable trigger trg_audit_leasing_installment;
+alter table bank_noncash_facility enable trigger trg_audit_bank_noncash_facility;
 commit;

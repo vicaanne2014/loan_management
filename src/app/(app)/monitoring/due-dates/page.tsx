@@ -15,7 +15,7 @@ import { sendManualReminder } from "../actions";
 export const metadata: Metadata = { title: "Jatuh Tempo & Overdue" };
 
 type Item = {
-  key: string; kind: "Intercompany" | "Bank Loan" | "Leasing"; ref: string; party: string; what: string; due: string; days: number;
+  key: string; kind: "Intercompany" | "Bank Loan" | "Leasing" | "Non-Cash"; ref: string; party: string; what: string; due: string; days: number;
   amount: string; ccy: string; href: string; trancheId?: string; reminded?: boolean;
 };
 
@@ -27,11 +27,12 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
 
   if (tab === "draft" || tab === "verified") return <TaskList tab={tab} sp={sp} />;
 
-  const [facs, trs, banks, leases, reminded] = await Promise.all([
+  const [facs, trs, banks, leases, noncash, reminded] = await Promise.all([
     db().from("v_facility_position").select(FACILITY_COLS),
     db().from("v_tranche_position").select(TRANCHE_COLS).eq("status", "OPEN"),
     db().from("bank_loan").select("id, agreement_number, currency_code, bank(name), bank_repayment_schedule(installment_no, due_date, principal::text, interest::text, paid_date)").eq("is_deleted", false),
     db().from("leasing_contract").select("id, contract_number, currency_code, lessor(name), leasing_installment(installment_no, due_date, principal::text, interest::text, paid_date)").eq("is_deleted", false),
+    db().from("bank_noncash_facility").select("id, instrument_number, currency_code, guarantee_amount::text, expiry_date, bank(name)").eq("is_deleted", false).eq("status", "ACTIVE"),
     db().from("reminder_log").select("entity_id, dedupe_key"),
   ]);
   const fMap = new Map(((facs.data ?? []) as unknown as Facility[]).map((f) => [f.id, f]));
@@ -60,6 +61,10 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
         what: "Cicilan leasing (PAMA membayar)", due: s.due_date, days: daysBetween(t, s.due_date), amount: String(Number(s.principal) + Number(s.interest)), ccy: l.currency_code, href: `/leasing/${l.id}` });
     }
   }
+  for (const n of (noncash.data ?? []) as unknown as { id: string; instrument_number: string; currency_code: string; guarantee_amount: string; expiry_date: string; bank: { name: string } }[]) {
+    items.push({ key: `n${n.id}`, kind: "Non-Cash", ref: n.instrument_number, party: n.bank.name,
+      what: "Jatuh tempo instrumen (monitoring — bukan pembayaran)", due: n.expiry_date, days: daysBetween(t, n.expiry_date), amount: n.guarantee_amount, ccy: n.currency_code, href: `/bank-loans/noncash/${n.id}` });
+  }
   let rows = items.filter((i) => tab === "all" ? true : tab === "overdue" ? i.days < 0 : i.days >= 0 && i.days <= Number(sp.within ?? 90));
   if (sp.kind) rows = rows.filter((r) => r.kind === sp.kind);
   if (sp.ccy) rows = rows.filter((r) => r.ccy === sp.ccy);
@@ -81,7 +86,7 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
         <div className="mb-4 flex flex-wrap items-center gap-3">
           <Suspense><SearchBox placeholder="Cari agreement atau perusahaan" /></Suspense>
           <Suspense>
-            <FilterSelect name="kind" label="Modul" options={["Intercompany", "Bank Loan", "Leasing"].map((v) => ({ value: v, label: v }))} />
+            <FilterSelect name="kind" label="Modul" options={["Intercompany", "Bank Loan", "Leasing", "Non-Cash"].map((v) => ({ value: v, label: v }))} />
             <FilterSelect name="ccy" label="Mata uang" options={[{ value: "USD", label: "USD" }, { value: "IDR", label: "IDR" }]} />
             {tab === "upcoming" && <FilterSelect name="within" label="Dalam" allLabel="90 hari" options={[{ value: "30", label: "30 hari" }, { value: "60", label: "60 hari" }]} />}
           </Suspense>
@@ -95,7 +100,7 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
                 {rows.map((r) => (
                   <tr key={r.key} className={cx(r.days < 0 && "[&>td]:bg-pama-red-50/50")}>
                     <td>{r.trancheId && <input type="checkbox" name="tranche" value={r.trancheId} aria-label={`Pilih ${r.ref}`} />}</td>
-                    <td><Badge tone={r.kind === "Intercompany" ? "blue" : r.kind === "Bank Loan" ? "purple" : "orange"}>{r.kind}</Badge></td>
+                    <td><Badge tone={r.kind === "Intercompany" ? "blue" : r.kind === "Bank Loan" ? "purple" : r.kind === "Non-Cash" ? "gray" : "orange"}>{r.kind}</Badge></td>
                     <td><Link href={r.href} className="font-medium text-pama-blue hover:underline">{r.ref}</Link></td>
                     <td>{r.party}</td>
                     <td className="text-[13px] text-ink-2">{r.what}</td>

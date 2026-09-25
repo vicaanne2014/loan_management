@@ -141,6 +141,7 @@ const STATUS: Record<string, [string, Tone]> = {
   PAID_OFF: ["Lunas", "gray"],
   UNPAID: ["Belum dibayar", "gray"],
   OVERDUE: ["Terlambat", "red"],
+  RELEASED: ["Dicairkan/Selesai", "gray"],
 };
 export function StatusBadge({ status }: { status: string }) {
   const [label, tone] = STATUS[status] ?? [status, "gray" as Tone];
