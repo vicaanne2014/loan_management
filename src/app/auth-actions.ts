@@ -34,7 +34,13 @@ export async function signIn(_: FormState, fd: FormData): Promise<FormState> {
     await loginLog("LOGIN_FAILED", null, email, { email, reason: error?.message ?? "unknown" }).catch(() => {});
     return { error: "Email atau password salah. Periksa kembali akun PamaFix Anda." };
   }
-  const { data: user } = await db().from("app_user").select("id, full_name, is_active").eq("id", data.user.id).maybeSingle();
+  const { data: user, error: userErr } = await db().from("app_user").select("id, full_name, is_active").eq("id", data.user.id).maybeSingle();
+  if (userErr) {
+    // Galat basis data (mis. hak akses service_role hilang) — jangan disamarkan sebagai "belum punya akses".
+    console.error("Login: query app_user gagal", userErr);
+    await supabase.auth.signOut();
+    return { error: `Gagal membaca data pengguna dari basis data: ${userErr.message}. Hubungi admin sistem.` };
+  }
   if (!user || !user.is_active) {
     await supabase.auth.signOut();
     return {
