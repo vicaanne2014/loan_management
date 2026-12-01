@@ -98,7 +98,7 @@ export default async function FacilityDetail({ params, searchParams }: {
               </>
             )}
             {f.status === "ACTIVE" && canWrite && <LinkButton href={`${base}/amendments/new`} variant="warning"><Plus size={15} /> Amandemen</LinkButton>}
-            {f.status === "ACTIVE" && canTxn && <LinkButton href={`${base}/transactions/new`}><Plus size={15} /> Transaksi Baru</LinkButton>}
+            {["ACTIVE", "EXPIRED"].includes(f.status) && canTxn && <LinkButton href={`${base}/transactions/new`}><Plus size={15} /> Transaksi Baru</LinkButton>}
             {["ACTIVE", "EXPIRED"].includes(f.status) && canApprove && (
               <ActionDialog trigger="Tutup Fasilitas" triggerVariant="outline" variant="danger" title="Tutup fasilitas?"
                 description={new Decimal(f.outstanding_amount).isZero()
@@ -198,11 +198,11 @@ export default async function FacilityDetail({ params, searchParams }: {
 
       {tab === "tranche" && (
         <Card>
-          <CardHead title="Tranche" sub="Setiap penarikan membuka satu tranche; bunga dihitung per tranche dengan margin snapshot saat dibuka." />
+          <CardHead title="Tranche" sub="Setiap penarikan membuka satu tranche; periode baru memakai margin dan benchmark yang berlaku pada tanggal awalnya." />
           <CardBody>
             <TableWrap>
               <table className="tbl">
-                <thead><tr><th>Tranche</th><th>Pencairan</th><th className="r">Drawdown</th><th className="r">Dilunasi</th><th className="r">Outstanding</th><th>Benchmark + Margin (snapshot)</th><th>Periode terakhir</th><th>Status</th><th /></tr></thead>
+                <thead><tr><th>Tranche</th><th>Pencairan</th><th className="r">Drawdown</th><th className="r">Dilunasi</th><th className="r">Outstanding</th><th>Benchmark + Margin saat dibuka</th><th>Periode terakhir</th><th>Status</th><th /></tr></thead>
                 <tbody>
                   {tranches.map((tr) => {
                     const overdue = tr.status === "OPEN" && tr.last_period_end && tr.last_period_end < t;

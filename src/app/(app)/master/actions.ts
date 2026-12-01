@@ -6,6 +6,7 @@ import { db } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/session";
 import { act, errMsg, num, str, type FormState } from "@/lib/action";
 import { runJob } from "@/lib/jobs";
+import { isRateUnit, toDecimalRate } from "@/lib/calc/rate-unit";
 import { readXlsx } from "@/lib/excel";
 import { today } from "@/lib/today";
 
@@ -176,13 +177,11 @@ export async function importRates(_: RateImport, fd: FormData): Promise<RateImpo
   const benchmark = str(fd, "benchmark_type");
   if (!(file instanceof File) || file.size === 0) return { error: "Pilih berkas Excel." };
   if (!["TERM_SOFR", "INDONIA", "LIBOR"].includes(benchmark)) return { error: "Pilih benchmark." };
+  const unit = str(fd, "unit");
+  if (!isRateUnit(unit)) return { error: "Pilih satuan nilai di berkas: persen atau desimal." };
   try {
     const { rows } = await readXlsx(file, ["Tanggal"]);
-    const toRate = (v: string) => {
-      if (!v) return null;
-      const d = new Decimal(v);
-      return (d.gt("0.5") ? d.div(100) : d).toString(); // berkas sumber biasanya dalam persen
-    };
+    const toRate = (v: string) => toDecimalRate(v, unit);
     const payload = rows.map((r) => ({
       benchmark_type: benchmark, rate_based_date: r["Tanggal"].slice(0, 10),
       tenor_1m: toRate(r["1M"] || r["1 M"]), tenor_3m: toRate(r["3M"] || r["3 M"]),

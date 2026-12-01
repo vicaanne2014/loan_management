@@ -27,14 +27,20 @@ const TYPES = [
   { v: "ROLLOVER", l: "Rollover", d: "Pokok belum lunas dibungakan kembali — tanpa penalti" },
 ];
 
+function trancheStartFor(type: string, tranche: Tr | undefined) {
+  if (type === "DRAWDOWN") return null;
+  return (type === "SETTLEMENT" ? tranche?.periodStart : tranche?.periodEnd) ?? null;
+}
+
 export function TxnForm({ facility, tranches, todayIso, initialType, initialTranche }: {
   facility: { id: string; agreement: string; ccy: string; period: number; undrawn: string; benchmark: string };
   tranches: Tr[]; todayIso: string; initialType: string; initialTranche?: string;
 }) {
   const [type, setType] = useState(initialType);
   const [trancheId, setTrancheId] = useState(initialTranche ?? tranches[0]?.id ?? "");
-  const [disb, setDisb] = useState(todayIso);
-  const [days, setDays] = useState(() => String(daysBetween(todayIso, addMonths(todayIso, facility.period))));
+  const initialStart = trancheStartFor(initialType, tranches.find((x) => x.id === trancheId)) ?? todayIso;
+  const [disb, setDisb] = useState(initialStart);
+  const [days, setDays] = useState(() => String(daysBetween(initialStart, addMonths(initialStart, facility.period))));
   const [drawdown, setDrawdown] = useState("");
   const [principal, setPrincipal] = useState("");
   const [periodRow, setPeriodRow] = useState(false);
@@ -53,9 +59,7 @@ export function TxnForm({ facility, tranches, todayIso, initialType, initialTran
   // tipe selain drawdown: default disbursement = awal periode tranche berjalan (settlement)
   // atau akhir periode terakhir (bunga/rollover). Dipanggil dari handler, bukan effect.
   const applyDefaults = (nextType: string, nextTranche: string) => {
-    const t = tranches.find((x) => x.id === nextTranche);
-    if (nextType === "DRAWDOWN" || !t) return;
-    const d = nextType === "SETTLEMENT" ? t.periodStart : t.periodEnd;
+    const d = trancheStartFor(nextType, tranches.find((x) => x.id === nextTranche));
     if (!d) return;
     setDisb(d);
     if (nextType !== "SETTLEMENT") setDays(String(daysBetween(d, addMonths(d, facility.period))));
@@ -103,7 +107,7 @@ export function TxnForm({ facility, tranches, todayIso, initialType, initialTran
           <div className="mb-5">
             <Label required hint="setiap pelunasan/bunga wajib menunjuk tranche (AM-12)">Tranche</Label>
             <select name="tranche_id" value={trancheId} onChange={(e) => { setTrancheId(e.target.value); applyDefaults(type, e.target.value); }} className={inputCls}>
-              {tranches.map((t) => <option key={t.id} value={t.id}>#{t.no} — sisa {money(t.outstanding, 0)} · margin {pct(t.margin, 2)} · periode {t.periodStart ?? "—"} s.d. {t.periodEnd ?? "—"}</option>)}
+              {tranches.map((t) => <option key={t.id} value={t.id}>#{t.no} — sisa {money(t.outstanding, 0)} · margin awal {pct(t.margin, 2)} · periode {t.periodStart ?? "—"} s.d. {t.periodEnd ?? "—"}</option>)}
             </select>
           </div>
         )}
@@ -146,7 +150,7 @@ export function TxnForm({ facility, tranches, todayIso, initialType, initialTran
           )}
         </div>
 
-        <SectionTitle sub={`Default: ${facility.benchmark} dari Master Reference Rate, tenor dari jumlah hari, 2 hari kerja sebelum disbursement.`}>Rate acuan</SectionTitle>
+        <SectionTitle sub={`Default: benchmark yang berlaku pada tanggal awal periode, dari Master Reference Rate, tenor dari jumlah hari, 2 hari kerja sebelum disbursement.`}>Rate acuan</SectionTitle>
         <div className="mb-3 flex gap-4 text-[14px]">
           <label className="flex items-center gap-2"><input type="radio" name="rate_mode" value="auto" checked={rateMode === "auto"} onChange={() => setRateMode("auto")} /> Ambil otomatis</label>
           <label className="flex items-center gap-2"><input type="radio" name="rate_mode" value="manual" checked={rateMode === "manual"} onChange={() => setRateMode("manual")} /> Isi manual</label>
@@ -210,7 +214,7 @@ export function TxnForm({ facility, tranches, todayIso, initialType, initialTran
               <dt className="text-muted">Due Date</dt><dd className="num text-right font-medium">{c.dueDate}</dd>
               <dt className="text-muted">Tenor · rate based</dt><dd className="text-right">{preview.rate.tenor} · {preview.rate.rateBasedDate}{preview.rate.manual && " (manual)"}</dd>
               <dt className="text-muted">Benchmark</dt><dd className="num text-right">{pct(preview.rate.rate)}</dd>
-              <dt className="text-muted">Margin (snapshot)</dt><dd className="num text-right">{pct(preview.marginRate)}</dd>
+              <dt className="text-muted">Margin berlaku</dt><dd className="num text-right">{pct(preview.marginRate)}</dd>
               <dt className="text-muted">Suku bunga efektif</dt><dd className="num text-right font-medium">{pct(c.effectiveRate)}</dd>
               <dt className="text-muted">Basis bunga</dt><dd className="num text-right font-medium">{money(preview.base.amount)}</dd>
               <dt className="col-span-2 text-[12px] text-muted">{BASE_MODE_LABEL[preview.base.mode]} — {preview.base.formula}</dt>

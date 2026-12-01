@@ -3,13 +3,18 @@ import Decimal from "decimal.js";
 import { db, must } from "@/lib/supabase/server";
 import { getConfigs } from "@/lib/data/config";
 import { resolveRate, type ResolvedRate } from "@/lib/data/rates";
+import { termsInEffect, type AmendmentTerms, type Terms } from "@/lib/calc/terms";
 import {
-  calculate, rateBasedDate, resolveInterestBase, tenorForDays,
+  addDays, calculate, rateBasedDate, resolveInterestBase, tenorForDays,
   type BaseMode, type CalcResult, type TxnType,
 } from "@/lib/calc/engine";
 import { FACILITY_COLS, TRANCHE_COLS, TXN_COLS, type Facility, type Tranche, type Txn } from "@/lib/data/cols";
 import type { Session } from "@/lib/session";
 import { money } from "@/lib/format";
+
+function acceptsTransaction(status: string, type: TxnType) {
+  return status === "ACTIVE" || (status === "EXPIRED" && type !== "DRAWDOWN");
+}
 
 const D = (v: string | number | null | undefined) => new Decimal(v === "" || v === null || v === undefined ? 0 : v);
 
@@ -101,6 +106,32 @@ async function pendingDrawdowns(facilityId: string, excludeTxnId?: string): Prom
   return rows.reduce((a, r) => a.plus(D(r.drawdown_amount)), D(0));
 }
 
+async function facilityTermsOn(f: Facility, date: string): Promise<Terms> {
+  const res = await db()
+    .from("facility_amendment")
+    .select("amendment_no, effective_from, old_plafond_amount::text, new_plafond_amount::text, old_margin_rate::text, new_margin_rate::text, old_benchmark_type, new_benchmark_type")
+    .eq("facility_id", f.id);
+  return termsInEffect(
+    { plafond: f.plafond_amount, margin: f.margin_rate, benchmark: f.benchmark_type },
+    must(res, "amandemen") as unknown as AmendmentTerms[],
+    date,
+  );
+}
+
+async function runningPeriodTerms(trancheId: string, periodStart: string, excludeTxnId?: string) {
+  const res = await db()
+    .from("loan_transaction")
+    .select("id, margin_rate::text, benchmark_type")
+    .eq("tranche_id", trancheId)
+    .eq("disbursement_date", periodStart)
+    .eq("is_period_row", true)
+    .in("status", ["VERIFIED", "POSTED"])
+    .eq("is_deleted", false);
+  const rows = must(res, "periode berjalan") as unknown as { id: string; margin_rate: string | null; benchmark_type: string | null }[];
+  const row = rows.find((r) => r.id !== excludeTxnId);
+  return row?.margin_rate && row.benchmark_type ? { margin: row.margin_rate, benchmark: row.benchmark_type } : null;
+}
+
 export async function previewTransaction(input: TxnInput): Promise<Preview> {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -112,23 +143,36 @@ export async function previewTransaction(input: TxnInput): Promise<Preview> {
   const cfg = await getConfigs(["WHT_RATE_INTEREST", "RATE_TENOR_THRESHOLD_DAYS", "RATE_LOOKBACK_BUSINESS_DAYS"], input.disbursementDate);
   const threshold = Number(cfg.RATE_TENOR_THRESHOLD_DAYS);
 
-  if (f.status !== "ACTIVE") errors.push(`Fasilitas berstatus ${f.status}. Transaksi hanya dapat dicatat pada fasilitas Aktif.`);
+  if (!acceptsTransaction(f.status, input.txnType)) {
+    errors.push(
+      input.txnType === "DRAWDOWN"
+        ? `Fasilitas berstatus ${f.status}. Drawdown hanya dapat dicatat pada fasilitas Aktif.`
+        : `Fasilitas berstatus ${f.status}. Transaksi hanya dapat dicatat pada fasilitas Aktif atau Kadaluarsa.`,
+    );
+  }
   if (input.disbursementDate < f.start_date || input.disbursementDate > f.end_date) {
     warnings.push(`Tanggal ${input.disbursementDate} di luar periode fasilitas (${f.start_date} – ${f.end_date}).`);
   }
+  const periodEnd = addDays(input.disbursementDate, input.days);
+  if (periodEnd > f.end_date) {
+    warnings.push(`Periode berakhir ${periodEnd}, melewati akhir fasilitas ${f.end_date}. Periode tetap dapat dibentuk.`);
+  }
+  const terms = await facilityTermsOn(f, input.disbursementDate);
 
   const pending = await pendingDrawdowns(f.id, input.excludeTxnId);
-  const available = D(f.undrawn_amount).minus(pending);
+  const used = D(f.plafond_amount).minus(D(f.undrawn_amount));
+  const undrawn = D(terms.plafond).minus(used);
+  const available = undrawn.minus(pending);
   const out: Preview = {
     ok: false, errors, warnings,
     facility: {
-      agreement: f.agreement_number, currency: f.currency_code, benchmark: f.benchmark_type,
-      undrawn: f.undrawn_amount, available: available.toFixed(4),
+      agreement: f.agreement_number, currency: f.currency_code, benchmark: terms.benchmark,
+      undrawn: undrawn.toFixed(4), available: available.toFixed(4),
     },
   };
 
-  let benchmark = f.benchmark_type;
-  let margin = f.margin_rate;
+  let benchmark = terms.benchmark;
+  let margin = terms.margin;
   let baseCtx: Parameters<typeof resolveInterestBase>[0];
   const drawdown = D(input.drawdownAmount || 0);
   const principal = D(input.settlementPrincipal || 0);
@@ -153,11 +197,11 @@ export async function previewTransaction(input: TxnInput): Promise<Preview> {
     const { data: trRaw } = await db().from("v_tranche_position").select(TRANCHE_COLS).eq("id", input.trancheId).maybeSingle();
     const tr = trRaw as unknown as Tranche | null;
     if (!tr || tr.facility_id !== f.id) return { ...out, ok: false, errors: [...errors, "Tranche tidak ditemukan pada fasilitas ini."] };
-    benchmark = tr.benchmark_type;
-    margin = tr.margin_rate; // snapshot tranche (AM-8)
+    const running = await runningPeriodTerms(tr.id, input.disbursementDate, input.excludeTxnId);
+    if (running) ({ margin, benchmark } = running);
 
     const allocs = await trancheAllocations(tr.id, input.excludeTxnId);
-    const due = new Date(Date.parse(input.disbursementDate) + input.days * 86_400_000).toISOString().slice(0, 10);
+    const due = periodEnd;
     const totalAllocated = allocs.reduce((a, r) => a.plus(D(r.principal_amount)), D(0));
     const remainingAll = D(tr.drawdown_amount).minus(totalAllocated);
     const remainingBefore = D(tr.drawdown_amount).minus(
@@ -357,6 +401,9 @@ export async function verifyTransaction(s: Session & { role: string }, id: strin
     excludeTxnId: x.id,
   });
   if (!p.ok) throw new Error(p.errors.join(" "));
+  if (!D(p.marginRate).eq(D(x.margin_rate)) || p.benchmarkType !== x.benchmark_type) {
+    throw new Error("Margin atau benchmark draft ini tidak sama dengan yang berlaku pada tanggal awal periodenya. Hapus draft lalu buat ulang.");
+  }
   await db().from("loan_transaction").update({
     status: "VERIFIED", verified_at: new Date().toISOString(), verified_by: s.user.id, return_note: null,
     updated_at: new Date().toISOString(), updated_by: s.user.id,

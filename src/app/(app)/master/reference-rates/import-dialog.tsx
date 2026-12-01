@@ -20,12 +20,20 @@ export function RateImportDialog() {
           </div>
           <p className="text-[13.5px] text-ink-2">
             Kolom: <code>Tanggal</code>, <code>1M</code>, <code>3M</code>, <code>6M</code>, <code>1Y</code> — format sama dengan sheet “Term SOFR” di kertas kerja.
-            Nilai &gt; 0,5 dianggap persen dan dibagi 100. Tanggal yang sudah ada dilewati.
+            Pilih satuan nilai sesuai berkas. Sheet kertas kerja memakai persen. Tanggal yang sudah ada dilewati.
           </p>
           <div>
             <Label required>Benchmark</Label>
             <select name="benchmark_type" className={inputCls}>
               <option value="TERM_SOFR">Term SOFR</option><option value="INDONIA">INDONIA</option><option value="LIBOR">LIBOR</option>
+            </select>
+          </div>
+          <div>
+            <Label required>Satuan nilai di berkas</Label>
+            <select name="unit" required defaultValue="" className={inputCls}>
+              <option value="" disabled>— pilih —</option>
+              <option value="PERCENT">Persen (5.33 berarti 5,33%)</option>
+              <option value="DECIMAL">Desimal (0.0533 berarti 5,33%)</option>
             </select>
           </div>
           <input type="file" name="file" accept=".xlsx" required className={cx(inputCls, "py-1.5")} />

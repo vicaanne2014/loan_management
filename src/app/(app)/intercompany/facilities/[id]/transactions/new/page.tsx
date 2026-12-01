@@ -14,7 +14,8 @@ export default async function NewTxnPage({ params, searchParams }: { params: Pro
   const sp = await searchParams;
   const f = await getFacility(id);
   if (!f) notFound();
-  if (f.status !== "ACTIVE") redirect(`/intercompany/facilities/${id}?err=${encodeURIComponent("Transaksi hanya dapat dicatat pada fasilitas Aktif.")}`);
+  const expired = f.status === "EXPIRED";
+  if (f.status !== "ACTIVE" && !expired) redirect(`/intercompany/facilities/${id}?err=${encodeURIComponent("Transaksi hanya dapat dicatat pada fasilitas Aktif atau Kadaluarsa.")}`);
   const tranches = (await listTranches(id)).filter((t) => t.status === "OPEN");
   return (
     <>
@@ -27,7 +28,7 @@ export default async function NewTxnPage({ params, searchParams }: { params: Pro
         facility={{ id: f.id, agreement: f.agreement_number, ccy: f.currency_code, period: f.interest_period_months, undrawn: f.undrawn_amount, benchmark: f.benchmark_type }}
         tranches={tranches.map((t) => ({ id: t.id, no: t.tranche_no, outstanding: t.outstanding_principal, periodStart: t.last_period_start, periodEnd: t.last_period_end, margin: t.margin_rate }))}
         todayIso={today()}
-        initialType={(sp.type as "DRAWDOWN") ?? "DRAWDOWN"}
+        initialType={(sp.type as "DRAWDOWN") ?? (expired ? "ROLLOVER" : "DRAWDOWN")}
         initialTranche={sp.tranche}
       />
     </>

@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/session";
 import { act, errMsg, num, str, type FormState } from "@/lib/action";
-import { storeAttachment } from "@/lib/attachments";
+import { discardAttachment, storeAttachment } from "@/lib/attachments";
+import { allOrNothing, assertSaved } from "@/lib/undo";
 import { createTransaction, getFacility, getTxn, logApproval, verifyTransaction, type TxnInput } from "@/lib/data/txn";
 import { rolloverTranche, runJob } from "@/lib/jobs";
 import { readXlsx } from "@/lib/excel";
@@ -104,23 +105,29 @@ export async function createFacility(_: FormState, fd: FormData): Promise<FormSt
     const { data: dup } = await db().from("loan_facility").select("id").eq("agreement_number", f.agreement_number).eq("is_deleted", false).maybeSingle();
     if (dup) throw new Error(`Nomor perjanjian ${f.agreement_number} sudah dipakai.`);
 
-    const { data: fac, error } = await db().from("loan_facility").insert({
-      ...f, initial_plafond_amount: f.plafond_amount, initial_end_date: f.end_date, initial_margin_rate: f.margin_rate,
-      status: activate ? "ACTIVE" : "DRAFT", created_by: s.user.id,
-    }).select("id").single();
-    if (error) throw new Error(error.message);
+    const fac = await allOrNothing(async (onFailure) => {
+      const { data: created, error } = await db().from("loan_facility").insert({
+        ...f, initial_plafond_amount: f.plafond_amount, initial_end_date: f.end_date, initial_margin_rate: f.margin_rate,
+        status: activate ? "ACTIVE" : "DRAFT", created_by: s.user.id,
+      }).select("id").single();
+      if (error) throw new Error(error.message);
+      onFailure(() => db().from("loan_facility").delete().eq("id", created.id));
+      const now = new Date().toISOString();
+      assertSaved(await db().from("facility_approval").insert([
+        { facility_id: created.id, gate_type: "BORROWING", is_fulfilled: true, policy_ack: false, fulfilled_by: s.user.id, fulfilled_at: now, notes: str(fd, "borrowing_note") || null },
+        { facility_id: created.id, gate_type: "BOC", is_fulfilled: true, policy_ack: true, fulfilled_by: s.user.id, fulfilled_at: now, notes: str(fd, "boc_note") || null },
+      ]));
+      onFailure(() => db().from("facility_approval").delete().eq("facility_id", created.id));
+      for (const a of staged ?? []) {
+        assertSaved(await db().from("attachment").update({
+          entity_type: a.category === "AGREEMENT" || a.category === "SUPPORTING" ? "FACILITY" : "FACILITY_APPROVAL",
+          entity_id: created.id, is_locked: activate && a.category !== "SUPPORTING",
+        }).eq("id", a.id));
+        onFailure(() => db().from("attachment").update({ entity_type: "STAGING", entity_id: key, is_locked: false }).eq("id", a.id));
+      }
+      return created;
+    });
     newId = fac.id;
-    const now = new Date().toISOString();
-    await db().from("facility_approval").insert([
-      { facility_id: fac.id, gate_type: "BORROWING", is_fulfilled: true, fulfilled_by: s.user.id, fulfilled_at: now, notes: str(fd, "borrowing_note") || null },
-      { facility_id: fac.id, gate_type: "BOC", is_fulfilled: true, policy_ack: true, fulfilled_by: s.user.id, fulfilled_at: now, notes: str(fd, "boc_note") || null },
-    ]);
-    for (const a of staged ?? []) {
-      await db().from("attachment").update({
-        entity_type: a.category === "AGREEMENT" || a.category === "SUPPORTING" ? "FACILITY" : "FACILITY_APPROVAL",
-        entity_id: fac.id, is_locked: activate && a.category !== "SUPPORTING",
-      }).eq("id", a.id);
-    }
     await logApproval(s, "FACILITY", fac.id, "GATE_BORROWING", null, "FULFILLED", str(fd, "borrowing_note") || "Borrowing Approval terlampir");
     await logApproval(s, "FACILITY", fac.id, "GATE_BOC", null, "FULFILLED", (str(fd, "boc_note") || "BoC Approval terlampir") + " · dialog AD PAMA diakui");
     await logApproval(s, "FACILITY", fac.id, activate ? "ACTIVATE" : "CREATE", null, activate ? "ACTIVE" : "DRAFT",
@@ -266,27 +273,44 @@ export async function createAmendment(_: FormState, fd: FormData): Promise<FormS
       if (!row.narrative) throw new Error("Amandemen lain-lain wajib berisi narasi.");
     } else throw new Error("Pilih jenis amandemen.");
 
+    const previous = await db().from("facility_amendment").select("effective_from")
+      .eq("facility_id", id).eq("amendment_type", type).order("effective_from", { ascending: false }).limit(1).maybeSingle();
+    assertSaved(previous);
+    if (previous.data && eff < previous.data.effective_from) {
+      throw new Error(`Tanggal berlaku ${eff} lebih awal dari amandemen sejenis sebelumnya (${previous.data.effective_from}).`);
+    }
+
     const files = { agreement: fd.get("file_amendment") as File, borrowing: fd.get("file_borrowing") as File, boc: fd.get("file_boc") as File };
     if (!files.agreement?.size) throw new Error("Lampirkan dokumen amandemen.");
     if (needsGate) {
       if (fd.get("borrowing_ok") !== "on" || !files.borrowing?.size) throw new Error("Amandemen tenor/amount memerlukan Borrowing Approval + lampiran (VR-AM3).");
       if (fd.get("boc_ok") !== "on" || !files.boc?.size || fd.get("policy_ack") !== "on") throw new Error("Amandemen tenor/amount memerlukan BoC Approval + lampiran + pengakuan kebijakan AD PAMA (VR-AM3).");
     }
-    const { data: am, error } = await db().from("facility_amendment").insert(row).select("id").single();
-    if (error) throw new Error(error.message);
-    await storeAttachment({ file: files.agreement, entityType: "AMENDMENT", entityId: am.id, category: "AMENDMENT", userId: s.user.id });
+    await allOrNothing(async (onFailure) => {
+      const { data: am, error } = await db().from("facility_amendment").insert(row).select("id").single();
+      if (error) throw new Error(error.message);
+      onFailure(() => db().from("facility_amendment").delete().eq("id", am.id));
+      const attach = async (file: File, entityType: string, entityId: string, category: string) => {
+        const saved = await storeAttachment({ file, entityType, entityId, category, userId: s.user.id });
+        onFailure(() => discardAttachment(saved));
+      };
+      await attach(files.agreement, "AMENDMENT", am.id, "AMENDMENT");
+      if (needsGate) {
+        await attach(files.borrowing, "FACILITY_APPROVAL", id, "BORROWING_APPROVAL");
+        await attach(files.boc, "FACILITY_APPROVAL", id, "BOC_APPROVAL");
+        const now = new Date().toISOString();
+        assertSaved(await db().from("facility_approval").insert([
+          { facility_id: id, amendment_id: am.id, gate_type: "BORROWING", is_fulfilled: true, policy_ack: false, fulfilled_by: s.user.id, fulfilled_at: now },
+          { facility_id: id, amendment_id: am.id, gate_type: "BOC", is_fulfilled: true, policy_ack: true, fulfilled_by: s.user.id, fulfilled_at: now },
+        ]));
+        onFailure(() => db().from("facility_approval").delete().eq("amendment_id", am.id));
+      }
+      assertSaved(await db().from("loan_facility").update({ ...upd, current_amendment_no: row.amendment_no, updated_at: new Date().toISOString(), updated_by: s.user.id }).eq("id", id));
+    });
     if (needsGate) {
-      await storeAttachment({ file: files.borrowing, entityType: "FACILITY_APPROVAL", entityId: id, category: "BORROWING_APPROVAL", userId: s.user.id });
-      await storeAttachment({ file: files.boc, entityType: "FACILITY_APPROVAL", entityId: id, category: "BOC_APPROVAL", userId: s.user.id });
-      const now = new Date().toISOString();
-      await db().from("facility_approval").insert([
-        { facility_id: id, amendment_id: am.id, gate_type: "BORROWING", is_fulfilled: true, fulfilled_by: s.user.id, fulfilled_at: now },
-        { facility_id: id, amendment_id: am.id, gate_type: "BOC", is_fulfilled: true, policy_ack: true, fulfilled_by: s.user.id, fulfilled_at: now },
-      ]);
       await logApproval(s, "FACILITY", id, "GATE_BORROWING", null, "FULFILLED", `Amandemen ke-${row.amendment_no}`);
       await logApproval(s, "FACILITY", id, "GATE_BOC", null, "FULFILLED", `Amandemen ke-${row.amendment_no} · dialog AD PAMA diakui`);
     }
-    await db().from("loan_facility").update({ ...upd, current_amendment_no: row.amendment_no, updated_at: new Date().toISOString(), updated_by: s.user.id }).eq("id", id);
     await logApproval(s, "FACILITY", id, "AMEND", null, `AMENDMENT_${row.amendment_no}`, `${type}: ${row.narrative ?? ""}`);
   } catch (e) {
     return { error: errMsg(e) };

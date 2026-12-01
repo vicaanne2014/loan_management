@@ -6,7 +6,8 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/session";
 import { act, errMsg, num, str, type FormState } from "@/lib/action";
-import { storeAttachment } from "@/lib/attachments";
+import { discardAttachment, storeAttachment } from "@/lib/attachments";
+import { allOrNothing, assertSaved } from "@/lib/undo";
 import { readXlsx } from "@/lib/excel";
 import { addMonths } from "@/lib/calc/engine";
 
@@ -72,13 +73,6 @@ export async function createBankLoan(_: FormState, fd: FormData): Promise<FormSt
     if (!row.boc_fulfilled) throw new Error("Centang Borrowing Approval of Commissioner (paper berbeda dari intercompany) dan lampirkan dokumennya.");
     const boc = fd.get("file_boc") as File;
     if (!boc?.size) throw new Error("Lampirkan dokumen persetujuan BoC.");
-    const { data, error } = await db().from("bank_loan").insert(row).select("id").single();
-    if (error) throw new Error(error.message.includes("ux_bank_loan") ? "Nomor agreement sudah dipakai." : error.message);
-    id = data.id;
-    await storeAttachment({ file: boc, entityType: "BANK_LOAN", entityId: id, category: "BOC_APPROVAL", userId: s.user.id });
-    const agr = fd.get("file_agreement") as File;
-    if (agr?.size) await storeAttachment({ file: agr, entityType: "BANK_LOAN", entityId: id, category: "AGREEMENT", userId: s.user.id });
-
     let sched: { installment_no: number; due_date: string; principal: string; interest: string }[] = [];
     const xl = fd.get("schedule_file") as File;
     if (xl?.size) {
@@ -88,11 +82,23 @@ export async function createBankLoan(_: FormState, fd: FormData): Promise<FormSt
       const n = Number(str(fd, "installments") || 0);
       if (n > 0) sched = equalSchedule(row.start_date, n, Number(str(fd, "every_months") || 3), row.limit_amount, str(fd, "rate") ? D(str(fd, "rate")).div(100).toString() : "0");
     }
-    if (sched.length) {
-      const tot = sched.reduce((a, x) => a.plus(x.principal), new Decimal(0));
-      if (tot.gt(D(row.limit_amount).plus("0.01"))) throw new Error(`Total pokok jadwal ${tot.toFixed(2)} melebihi limit.`);
-      await db().from("bank_repayment_schedule").insert(sched.map((x) => ({ ...x, bank_loan_id: id })));
-    }
+    const tot = sched.reduce((a, x) => a.plus(x.principal), new Decimal(0));
+    if (tot.gt(D(row.limit_amount).plus("0.01"))) throw new Error(`Total pokok jadwal ${tot.toFixed(2)} melebihi limit.`);
+
+    id = await allOrNothing(async (onFailure) => {
+      const { data, error } = await db().from("bank_loan").insert(row).select("id").single();
+      if (error) throw new Error(error.message.includes("ux_bank_loan") ? "Nomor agreement sudah dipakai." : error.message);
+      onFailure(() => db().from("bank_loan").delete().eq("id", data.id));
+      const attach = async (file: File, category: string) => {
+        const saved = await storeAttachment({ file, entityType: "BANK_LOAN", entityId: data.id, category, userId: s.user.id });
+        onFailure(() => discardAttachment(saved));
+      };
+      await attach(boc, "BOC_APPROVAL");
+      const agr = fd.get("file_agreement") as File;
+      if (agr?.size) await attach(agr, "AGREEMENT");
+      if (sched.length) assertSaved(await db().from("bank_repayment_schedule").insert(sched.map((x) => ({ ...x, bank_loan_id: data.id }))));
+      return data.id as string;
+    });
   } catch (e) {
     return { error: errMsg(e) };
   }

@@ -294,11 +294,13 @@ async function reminderDispatch(actor: Actor): Promise<JobResult> {
 }
 
 // ---------------------------------------------------------------- rollover periode bunga
+const ROLLOVER_WARNING = "Peringatan:";
+
 export async function rolloverTranche(actor: Actor, trancheId: string): Promise<string> {
   const { data: trRaw } = await db().from("v_tranche_position").select(TRANCHE_COLS).eq("id", trancheId).maybeSingle();
   const tr = trRaw as unknown as Tranche | null;
   if (!tr || tr.status !== "OPEN" || !tr.last_period_end) throw new Error("Tranche tidak terbuka atau belum punya baris periode.");
-  const { data: f } = await db().from("loan_facility").select("interest_period_months").eq("id", tr.facility_id).single();
+  const { data: f } = await db().from("loan_facility").select("interest_period_months, end_date").eq("id", tr.facility_id).single();
   const start = tr.last_period_end;
   const days = daysBetween(start, addMonths(start, f!.interest_period_months));
   await createTransaction(actor, {
@@ -307,7 +309,9 @@ export async function rolloverTranche(actor: Actor, trancheId: string): Promise<
     sourceFlag: "SYSTEM", precedingTransactionId: tr.last_period_transaction_id,
     remarks: `Rollover bunga tranche #${tr.tranche_no}: pokok belum dilunasi, dibungakan kembali ${days} hari. Tidak ada penalti.`,
   });
-  return `Baris rollover tranche #${tr.tranche_no} (${start} + ${days} hari) dibuat sebagai DRAFT.`;
+  const periodEnd = addDays(start, days);
+  const warning = periodEnd > f!.end_date ? ` ${ROLLOVER_WARNING} periode berakhir ${periodEnd}, melewati akhir fasilitas ${f!.end_date}.` : "";
+  return `Baris rollover tranche #${tr.tranche_no} (${start} + ${days} hari) dibuat sebagai DRAFT.${warning}`;
 }
 
 async function rolloverJob(actor: Actor): Promise<JobResult> {
@@ -319,7 +323,8 @@ async function rolloverJob(actor: Actor): Promise<JobResult> {
     if (tr.last_period_status !== "POSTED") continue; // tunggu baris sebelumnya final
     try { done.push(await rolloverTranche(actor, tr.id)); } catch (e) { fail.push(e instanceof Error ? e.message : String(e)); }
   }
-  return { message: `${done.length} rollover dibuat (tranche overdue ≤ 30 hari)` + (fail.length ? ` · gagal: ${fail.join("; ")}` : ""), records: done.length };
+  const warned = done.filter((m) => m.includes(ROLLOVER_WARNING));
+  return { message: `${done.length} rollover dibuat (tranche overdue ≤ 30 hari)` + (warned.length ? ` · ${warned.join(" ")}` : "") + (fail.length ? ` · gagal: ${fail.join("; ")}` : ""), records: done.length };
 }
 
 async function facilityExpiry(): Promise<JobResult> {

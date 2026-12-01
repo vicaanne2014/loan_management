@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "@/lib/supabase/server";
 import { getConfig } from "@/lib/data/config";
+import { assertSaved } from "@/lib/undo";
 
 const SIGNATURES: { mime: string; ext: string[]; test: (b: Uint8Array) => boolean }[] = [
   { mime: "application/pdf", ext: ["pdf"], test: (b) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 },
@@ -22,7 +23,7 @@ const SIGNATURES: { mime: string; ext: string[]; test: (b: Uint8Array) => boolea
  */
 export async function storeAttachment(opts: {
   file: File; entityType: string; entityId: string; category: string; userId: string;
-}): Promise<{ id: string; file_name: string; file_size: number }> {
+}): Promise<{ id: string; file_name: string; file_size: number; storage_path: string }> {
   const { file } = opts;
   if (!file || file.size === 0) throw new Error("Pilih berkas untuk diunggah.");
   const maxMb = Number(await getConfig("MAX_ATTACHMENT_SIZE_MB"));
@@ -41,8 +42,16 @@ export async function storeAttachment(opts: {
     entity_type: opts.entityType, entity_id: opts.entityId, category: opts.category, file_name: file.name,
     file_size: file.size, mime_type: sig.mime, storage_path: path, uploaded_by: opts.userId,
   }).select("id, file_name, file_size").single();
-  if (error) throw new Error(error.message);
-  return data;
+  if (error) {
+    await db().storage.from("documents").remove([path]);
+    throw new Error(error.message);
+  }
+  return { ...data, storage_path: path };
+}
+
+export async function discardAttachment(a: { id: string; storage_path: string }) {
+  assertSaved(await db().from("attachment").delete().eq("id", a.id));
+  assertSaved(await db().storage.from("documents").remove([a.storage_path]));
 }
 
 export async function listAttachments(entityIds: string[]) {
