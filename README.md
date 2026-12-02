@@ -21,9 +21,10 @@ Dibangun dengan **Next.js 16 + Supabase**, tampilan mengikuti PamaFix (login →
    - `supabase/migrations/20261201000002_bank_cash_interest_payment.sql` — pembayaran bunga periode rollover dan pembalik
    - `supabase/migrations/20261202000001_bank_cash_amendment.sql` — amandemen fasilitas bank cash (plafon, tanggal akhir, margin; append-only)
    - `supabase/migrations/20261203000001_subsidiary_loan_summary.sql` — Rekap Antar Anak Perusahaan (kunci pemberi + penerima + mata uang; tanpa hapus)
+   - `supabase/migrations/20261204000001_bank_noncash_agreement.sql` — Fasilitas Non-Cash (SKBDN/LC, bank garansi, Fx Line; aktif bila centang Borrowing dan BOC lengkap; tanpa hapus)
    - `supabase/seed.sql` — user demo, master, rate historis, kertas kerja 234004, data demo lain (termasuk dua fasilitas bank cash)
 
-   Urutan menjalankan di SQL Editor: semua migrasi menurut nomor file, lalu `seed.sql`. Setelah `reset-public-schema.sql` jalankan juga `fix-grants.sql`. `diagnose-app-user.sql` hanya untuk diagnosa login; query 6 harus menjawab `true, 1, 8, true` (tabel bank cash ada, kolom `period_start` ada, 8 trigger bank cash, tabel amandemen ada) dan query 7 menunjukkan bank cash event, tutup bulan, dan amandemen hanya `INSERT, SELECT`, sedangkan rekap antar anak `INSERT, SELECT, UPDATE`.
+   Urutan menjalankan di SQL Editor: semua migrasi menurut nomor file, lalu `seed.sql`. Setelah `reset-public-schema.sql` jalankan juga `fix-grants.sql`. `diagnose-app-user.sql` hanya untuk diagnosa login; query 6 harus menjawab `true, 1, 8, true` (tabel bank cash ada, kolom `period_start` ada, 8 trigger bank cash, tabel amandemen ada) dan query 7 menunjukkan bank cash event, tutup bulan, dan amandemen hanya `INSERT, SELECT`, sedangkan rekap antar anak dan fasilitas non-cash `INSERT, SELECT, UPDATE`.
 
    Atau dengan Supabase CLI: `supabase link --project-ref <ref>` lalu `supabase db reset --linked` (menjalankan migrasi + seed).
 

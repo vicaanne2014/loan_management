@@ -9,6 +9,8 @@ import { today } from "@/lib/today";
 import { daysBetween } from "@/lib/calc/engine";
 import { loadCashInputs } from "@/lib/data/bank-cash-load";
 import { bankDueItems, type BankDueKind } from "@/lib/data/bank-cash-overview";
+import { nonCashDueItems } from "@/lib/data/noncash";
+import { loadAgreements } from "@/app/(app)/bank-loans/noncash-agreements/store";
 import { date, money, TXN_TYPE_LABEL } from "@/lib/format";
 import { Badge, Card, cx, Empty, PageHeader, StatusBadge, TableWrap, Tabs } from "@/components/ui";
 import { FilterSelect, SearchBox, SubmitButton } from "@/components/ui/client";
@@ -29,12 +31,13 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
 
   if (tab === "draft" || tab === "verified") return <TaskList tab={tab} sp={sp} />;
 
-  const [facs, trs, cash, leases, noncash, reminded] = await Promise.all([
+  const [facs, trs, cash, leases, noncash, agreements, reminded] = await Promise.all([
     db().from("v_facility_position").select(FACILITY_COLS),
     db().from("v_tranche_position").select(TRANCHE_COLS).eq("status", "OPEN"),
     loadCashInputs(),
     db().from("leasing_contract").select("id, contract_number, currency_code, lessor(name), leasing_installment(installment_no, due_date, principal::text, interest::text, paid_date)").eq("is_deleted", false),
     db().from("bank_noncash_facility").select("id, instrument_number, currency_code, guarantee_amount::text, expiry_date, bank(name)").eq("is_deleted", false).eq("status", "ACTIVE"),
+    loadAgreements(),
     db().from("reminder_log").select("entity_id, dedupe_key"),
   ]);
   const fMap = new Map(((facs.data ?? []) as unknown as Facility[]).map((f) => [f.id, f]));
@@ -71,6 +74,12 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
   for (const n of (noncash.data ?? []) as unknown as { id: string; instrument_number: string; currency_code: string; guarantee_amount: string; expiry_date: string; bank: { name: string } }[]) {
     items.push({ key: `n${n.id}`, kind: "Non-Cash", ref: n.instrument_number, party: n.bank.name,
       what: "Jatuh tempo instrumen (monitoring — bukan pembayaran)", due: n.expiry_date, days: daysBetween(t, n.expiry_date), amount: n.guarantee_amount, ccy: n.currency_code, href: `/bank-loans/noncash/${n.id}` });
+  }
+  for (const a of nonCashDueItems(agreements, t)) {
+    items.push({
+      key: a.key, kind: "Non-Cash", ref: a.agreement, party: a.bank, what: "Fasilitas non-cash berakhir (monitoring, bukan pembayaran)",
+      due: a.due, days: a.days, amount: a.plafond, ccy: a.currency, href: `/bank-loans/noncash-agreements/${a.id}`,
+    });
   }
   let rows = items.filter((i) => tab === "all" ? true : tab === "overdue" ? i.days < 0 : i.days >= 0 && i.days <= Number(sp.within ?? 90));
   if (sp.kind) rows = rows.filter((r) => r.kind === sp.kind);

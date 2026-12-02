@@ -37,5 +37,5 @@ select
 -- 7. Hak service_role pada tabel bank cash (harus append-only: tidak ada update/delete pada event dan fee_month)
 select table_name, string_agg(privilege_type, ',' order by privilege_type) as hak_service_role
 from information_schema.role_table_grants
-where grantee = 'service_role' and table_name in ('bank_cash_facility','bank_cash_event','bank_cash_fee_month','bank_cash_amendment','subsidiary_loan_summary')
+where grantee = 'service_role' and table_name in ('bank_cash_facility','bank_cash_event','bank_cash_fee_month','bank_cash_amendment','subsidiary_loan_summary','bank_noncash_agreement')
 group by table_name order by table_name;

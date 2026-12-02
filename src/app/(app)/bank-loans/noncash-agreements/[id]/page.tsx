@@ -1,0 +1,66 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { pageGuard, hasPerm } from "@/lib/session";
+import { today } from "@/lib/today";
+import { date, money } from "@/lib/format";
+import { Badge, Card, CardBody, CardHead, Field, FieldGrid, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { ActionDialog, SubmitButton } from "@/components/ui/client";
+import { agreementView } from "@/lib/data/noncash";
+import { NONCASH_TYPE_LABEL, type NonCashType } from "@/lib/noncash-input";
+import { closeNonCashAgreement, confirmNonCashAgreement } from "../actions";
+import { loadAgreement } from "../store";
+
+export const metadata: Metadata = { title: "Detail Fasilitas Non-Cash" };
+
+export default async function NonCashAgreementDetail({ params }: { params: Promise<{ id: string }> }) {
+  const s = await pageGuard("facility.read");
+  const { id } = await params;
+  const row = await loadAgreement(id);
+  if (!row) notFound();
+  const v = agreementView(row, today());
+  const can = hasPerm(s, "facility.write");
+  return (
+    <>
+      <PageHeader
+        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Fasilitas Non-Cash", href: "/bank-loans/noncash-agreements" }, { label: v.agreementNumber }]}
+        back="/bank-loans/noncash-agreements" title={<>{v.agreementNumber} <span className="font-normal text-ink-2">— {v.bank}</span></>} meta={<StatusBadge status={v.status} />}
+      />
+      {v.status === "DRAFT" && (
+        <div className="mb-5">
+          <Notice tone="yellow" title="Fasilitas masih DRAFT">
+            {can ? "Centang kedua persetujuan untuk mengaktifkan." : "Menunggu persetujuan Borrowing dan BOC dicatat oleh Treasury Admin."}
+            {can && (
+              <form action={confirmNonCashAgreement} className="mt-3 flex flex-wrap items-center gap-4 text-[14px]">
+                <input type="hidden" name="id" value={id} />
+                <label className="flex items-center gap-2"><input type="checkbox" name="borrowing_ok" /> Borrowing Approval</label>
+                <label className="flex items-center gap-2"><input type="checkbox" name="boc_ok" /> BOC Approval</label>
+                <SubmitButton size="sm">Konfirmasi</SubmitButton>
+              </form>
+            )}
+          </Notice>
+        </div>
+      )}
+      {can && v.status === "ACTIVE" && (
+        <div className="mb-5 flex justify-end">
+          <ActionDialog trigger={<>Tutup fasilitas</>} triggerVariant="outline" variant="danger" title="Tutup fasilitas ini?" action={closeNonCashAgreement} hidden={{ id }} confirmLabel="Tutup fasilitas"
+            description="Fasilitas berstatus CLOSED, tidak masuk total plafon aktif dan tidak tampil lagi di Jatuh Tempo. Syaratnya tidak berubah dan tidak bisa dibuka kembali." />
+        </div>
+      )}
+      {v.ended && v.status === "ACTIVE" && <div className="mb-5"><Notice tone="yellow">Periode fasilitas berakhir {date(v.end)}. Periksa perpanjangan atau penutupan fasilitas.</Notice></div>}
+      <Card>
+        <CardHead title="Ringkasan" sub="Dicatat dan dipantau saja. Tidak ada transaksi dan tidak ada perhitungan biaya." />
+        <CardBody>
+          <FieldGrid cols={4}>
+            <Field label="Jenis">{NONCASH_TYPE_LABEL[v.type as NonCashType] ?? v.type}</Field>
+            <Field label="Plafon"><b>{v.currency} {money(v.plafond)}</b></Field>
+            <Field label="Periode">{date(v.start)} – {date(v.end)}</Field>
+            <Field label="Sisa hari">{v.ended ? <Badge tone="yellow">Berakhir</Badge> : `${v.daysLeft} hari`}</Field>
+            <Field label="Borrowing Approval">{row.borrowing_approval_ok ? <Badge tone="green">Dipenuhi</Badge> : <Badge>Belum</Badge>}</Field>
+            <Field label="BOC Approval">{row.boc_approval_ok ? <Badge tone="green">Dipenuhi</Badge> : <Badge>Belum</Badge>}</Field>
+            <Field label="Catatan">{row.notes ?? "—"}</Field>
+          </FieldGrid>
+        </CardBody>
+      </Card>
+    </>
+  );
+}
