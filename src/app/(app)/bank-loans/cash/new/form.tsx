@@ -45,12 +45,7 @@ export function CashFacilityForm({ banks, edit }: { banks: { id: string; name: s
         </div>
       </Card>
       <Card className="p-6">
-        <SectionTitle sub="Fasilitas baru aktif dan menerima transaksi hanya bila kedua persetujuan sudah ada. Tanpa keduanya, fasilitas disimpan sebagai DRAFT.">Persetujuan</SectionTitle>
-        <div className="space-y-2 text-[14px]">
-          <label className="flex items-center gap-2"><input type="checkbox" name="borrowing_ok" /> Borrowing Approval sudah dipenuhi</label>
-          <label className="flex items-center gap-2"><input type="checkbox" name="boc_ok" /> BOC Approval sudah dipenuhi</label>
-        </div>
-        <div className="mt-4"><Notice tone="gray">Lampiran dokumen dan amandemen menyusul di tahap berikutnya.</Notice></div>
+        <Notice tone="gray">Fasilitas disimpan sebagai DRAFT. Unggah dokumen persetujuan dan konfirmasi di halaman detailnya.</Notice>
         <div className="mt-4"><Label>Catatan</Label><textarea name="notes" defaultValue={v.notes} rows={2} className={cx(inputCls, "h-auto py-2")} /></div>
       </Card>
       {state?.error && <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}

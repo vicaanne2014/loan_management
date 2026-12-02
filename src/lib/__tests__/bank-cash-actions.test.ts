@@ -32,6 +32,9 @@ const event = (seq: number, extra: Record<string, unknown>) => ({
 });
 const drawn = event(1, { event_type: "DRAWDOWN", event_date: "2026-05-08", amount: "400000000.0000", tenor: "1M", benchmark_rate: "0.02000000" });
 
+const approvalDocs = (entity: string, id: string) =>
+  ["BORROWING_APPROVAL", "BOC_APPROVAL"].map((category) => ({ id: `${id}-${category}`, entity_type: entity, entity_id: id, category, file_name: `${category}.pdf`, is_deleted: false }));
+
 const rows = (table: string) => holder.db!.tables[table] ?? [];
 const form = (values: Record<string, string>) => {
   const fd = new FormData();
@@ -88,11 +91,11 @@ describe("AC-1 daftar dan detail", () => {
 });
 
 describe("AC-2 fasilitas baru", () => {
-  it("menyimpan ACTIVE bila kedua centang terisi", async () => {
+  it("selalu menyimpan DRAFT dengan centang kosong, juga bila centang dikirim", async () => {
     const r = await outcome(createCashFacility(undefined, form(facilityForm)));
     expect(r.path).toMatch(/^\/bank-loans\/cash\/bank_cash_facility-/);
     expect(rows("bank_cash_facility").at(-1)).toMatchObject({
-      agreement_number: "BNK-NEW", status: "ACTIVE", margin_1m: "0.015", plafond_amount: "500000000", borrowing_approval_ok: true, boc_approval_ok: true,
+      agreement_number: "BNK-NEW", status: "DRAFT", margin_1m: "0.015", plafond_amount: "500000000", borrowing_approval_ok: false, boc_approval_ok: false,
       fee_tiers: { UNDRAWN: [{ minRatio: "0", rate: "0.001" }] }, fee_payment_days: ["05-25"], created_by: "u1",
     });
   });
@@ -127,7 +130,7 @@ describe("AC-2 fasilitas baru", () => {
   });
 
   it("konfirmasi DRAFT menjadi ACTIVE hanya dengan kedua centang, tanpa mengubah margin", async () => {
-    seed({}, { status: "DRAFT", borrowing_approval_ok: false, boc_approval_ok: false });
+    seed({ attachment: approvalDocs("BANK_CASH_FACILITY", "f1") }, { status: "DRAFT", borrowing_approval_ok: false, boc_approval_ok: false });
     const half = await outcome(confirmCashFacility(form({ id: "f1", borrowing_ok: "on" })));
     expect(half.err).toMatch(/BOC/);
     expect(rows("bank_cash_facility")[0]).toMatchObject({ status: "DRAFT" });

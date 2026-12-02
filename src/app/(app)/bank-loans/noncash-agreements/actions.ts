@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { addDocument, assertDocumentsComplete, removeDocument } from "@/lib/draft-documents";
 import { db } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/session";
 import { act, errMsg, str, type FormState } from "@/lib/action";
@@ -18,8 +19,8 @@ const CHANGED_DRAFT = "Draf ini diubah atau diproses pengguna lain sejak form di
 
 const agreementColumns = (input: NonCashInput) => ({
   bank_id: input.bankId, agreement_number: input.agreementNumber, facility_type: input.type, currency_code: input.currency,
-  plafond_amount: input.plafond, start_date: input.start, end_date: input.end, borrowing_approval_ok: input.borrowingOk,
-  boc_approval_ok: input.bocOk, status: input.approved ? "ACTIVE" : "DRAFT", notes: input.notes,
+  plafond_amount: input.plafond, start_date: input.start, end_date: input.end, borrowing_approval_ok: false,
+  boc_approval_ok: false, status: "DRAFT", notes: input.notes,
 });
 
 async function assertBank(bankId: string) {
@@ -70,6 +71,7 @@ export async function confirmNonCashAgreement(fd: FormData) {
     if (missing.length) {
       throw new Error(`Fasilitas hanya bisa dikonfirmasi bila Borrowing Approval dan BOC Approval sudah dicentang. Belum dicentang: ${missing.join(", ")}.`);
     }
+    await assertDocumentsComplete("BANK_NONCASH_AGREEMENT", id);
     const res = await writeDraft(id, row.updated_at, { status: "ACTIVE", borrowing_approval_ok: true, boc_approval_ok: true, updated_at: new Date().toISOString(), updated_by: s.user.id });
     if (res.error) throw new Error(res.error.message);
     if (!res.data?.length) throw new Error(CHANGED_DRAFT);
@@ -122,15 +124,37 @@ export async function discardNonCashDraft(fd: FormData) {
   const s = await requirePermission("facility.write");
   const id = str(fd, "id");
   await act("/bank-loans/noncash-agreements", async () => {
-    await draftOf(id);
-    const res = await db()
-      .from("bank_noncash_agreement")
-      .update({ status: "CANCELLED", is_deleted: true, updated_at: new Date().toISOString(), updated_by: s.user.id })
-      .eq("id", id)
-      .eq("status", "DRAFT")
-      .select("id");
+    const row = await draftOf(id);
+    if (str(fd, "seen") !== (row.updated_at ?? "")) throw new Error(CHANGED_DRAFT);
+    const res = await writeDraft(id, row.updated_at, { status: "CANCELLED", is_deleted: true, updated_at: new Date().toISOString(), updated_by: s.user.id });
     if (res.error) throw new Error(res.error.message);
     if (!res.data?.length) throw new Error(CHANGED_DRAFT);
     return "Draf dibuang. Nomor perjanjiannya bisa dipakai lagi.";
+  });
+}
+
+const touchDraft = (id: string, updatedAt: string | null | undefined, userId: string) => async () => {
+  const res = await writeDraft(id, updatedAt, { updated_at: new Date().toISOString(), updated_by: userId });
+  if (res.error) throw new Error(res.error.message);
+  if (!res.data?.length) throw new Error(CHANGED_DRAFT);
+};
+
+export async function uploadNonCashDocument(fd: FormData) {
+  const s = await requirePermission("facility.write");
+  const id = str(fd, "id");
+  await act(backTo(id), async () => {
+    const row = await draftOf(id);
+    const name = await addDocument({ entity: "BANK_NONCASH_AGREEMENT", facilityId: id, category: str(fd, "category"), file: fd.get("file"), userId: s.user.id, touch: touchDraft(id, row.updated_at, s.user.id) });
+    return `Lampiran ${name} diunggah.`;
+  });
+}
+
+export async function removeNonCashDocument(fd: FormData) {
+  const s = await requirePermission("facility.write");
+  const id = str(fd, "id");
+  await act(backTo(id), async () => {
+    const row = await draftOf(id);
+    const name = await removeDocument({ entity: "BANK_NONCASH_AGREEMENT", facilityId: id, documentId: str(fd, "document_id"), touch: touchDraft(id, row.updated_at, s.user.id) });
+    return `Lampiran ${name} dihapus.`;
   });
 }

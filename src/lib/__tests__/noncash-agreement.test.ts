@@ -44,6 +44,9 @@ const row = (id: string, over: Partial<AgreementRow> = {}): AgreementRow => ({
   id, bank_id: "b1", agreement_number: `NC-${id}`, facility_type: "BANK_GARANSI", currency_code: "IDR", plafond_amount: "1000000", start_date: "2026-01-01",
   end_date: "2027-01-01", borrowing_approval_ok: true, boc_approval_ok: true, status: "ACTIVE", bank: { name: "Bank A" }, ...over,
 });
+const approvalDocs = (entity: string, id: string) =>
+  ["BORROWING_APPROVAL", "BOC_APPROVAL"].map((category) => ({ id: `${id}-${category}`, entity_type: entity, entity_id: id, category, file_name: `${category}.pdf`, is_deleted: false }));
+
 const seedDb = (tables: Record<string, Record<string, unknown>[]> = {}) =>
   (holder.db = createFakeDb({ bank: [{ id: "b1", name: "Bank A", is_deleted: false, is_active: true }], ...tables }));
 
@@ -93,12 +96,12 @@ describe("AC-2 membaca isian fasilitas non-cash", () => {
 });
 
 describe("AC-2 menyimpan dan mengonfirmasi", () => {
-  it("menyimpan ACTIVE bila kedua centang terisi dan mencatat pembuatnya", async () => {
+  it("selalu menyimpan DRAFT dengan centang kosong dan mencatat pembuatnya", async () => {
     const r = await outcome(createNonCashAgreement(undefined, form(valid)));
     expect(r.path).toMatch(/^\/bank-loans\/noncash-agreements\/bank_noncash_agreement-/);
     expect(r.ok).toBe("Fasilitas non-cash tersimpan.");
     expect(rows()[0]).toMatchObject({
-      agreement_number: "NC-001", facility_type: "SKBDN_LC", status: "ACTIVE", borrowing_approval_ok: true, boc_approval_ok: true, plafond_amount: "5000000000", created_by: "u1",
+      agreement_number: "NC-001", facility_type: "SKBDN_LC", status: "DRAFT", borrowing_approval_ok: false, boc_approval_ok: false, plafond_amount: "5000000000", created_by: "u1",
     });
   });
 
@@ -131,7 +134,7 @@ describe("AC-2 menyimpan dan mengonfirmasi", () => {
   });
 
   it("mengonfirmasi DRAFT dengan kedua centang menjadi ACTIVE", async () => {
-    seedDb({ bank_noncash_agreement: [{ ...row("d1", { status: "DRAFT", borrowing_approval_ok: false, boc_approval_ok: false }), is_deleted: false }] });
+    seedDb({ bank_noncash_agreement: [{ ...row("d1", { status: "DRAFT", borrowing_approval_ok: false, boc_approval_ok: false }), is_deleted: false }], attachment: approvalDocs("BANK_NONCASH_AGREEMENT", "d1") });
     const r = await outcome(confirmNonCashAgreement(form({ id: "d1", borrowing_ok: "on", boc_ok: "on" })));
     expect(r.ok).toBe("Fasilitas dikonfirmasi dan aktif.");
     expect(rows()[0]).toMatchObject({ status: "ACTIVE", borrowing_approval_ok: true, boc_approval_ok: true, updated_by: "u1" });

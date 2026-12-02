@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "@/lib/supabase/server";
 import { getConfig } from "@/lib/data/config";
 import { assertSaved } from "@/lib/undo";
+import { isDraftDocumentEntity } from "@/lib/document-rules";
 
 const SIGNATURES: { mime: string; ext: string[]; test: (b: Uint8Array) => boolean }[] = [
   { mime: "application/pdf", ext: ["pdf"], test: (b) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46 },
@@ -22,9 +23,10 @@ const SIGNATURES: { mime: string; ext: string[]; test: (b: Uint8Array) => boolea
  * (bukan hanya ekstensi). Pemindaian virus: titik integrasi untuk layanan AV korporat.
  */
 export async function storeAttachment(opts: {
-  file: File; entityType: string; entityId: string; category: string; userId: string;
+  file: File; entityType: string; entityId: string; category: string; userId: string; draftDocument?: boolean;
 }): Promise<{ id: string; file_name: string; file_size: number; storage_path: string }> {
   const { file } = opts;
+  if (isDraftDocumentEntity(opts.entityType) !== Boolean(opts.draftDocument)) throw new Error("Lampiran fasilitas bank hanya bisa diunggah dari halaman fasilitasnya.");
   if (!file || file.size === 0) throw new Error("Pilih berkas untuk diunggah.");
   const maxMb = Number(await getConfig("MAX_ATTACHMENT_SIZE_MB"));
   if (file.size > maxMb * 1024 * 1024) throw new Error(`Ukuran ${(file.size / 1048576).toFixed(1)} MB melebihi batas ${maxMb} MB.`);
@@ -41,6 +43,7 @@ export async function storeAttachment(opts: {
   const { data, error } = await db().from("attachment").insert({
     entity_type: opts.entityType, entity_id: opts.entityId, category: opts.category, file_name: file.name,
     file_size: file.size, mime_type: sig.mime, storage_path: path, uploaded_by: opts.userId,
+    ...(opts.draftDocument ? { is_deleted: true, is_locked: true } : {}),
   }).select("id, file_name, file_size").single();
   if (error) {
     await db().storage.from("documents").remove([path]);

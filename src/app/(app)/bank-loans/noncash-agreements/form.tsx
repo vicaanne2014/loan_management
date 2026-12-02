@@ -29,11 +29,7 @@ export function NonCashAgreementForm({ banks, edit }: { banks: { id: string; nam
         </div>
       </Card>
       <Card className="p-6">
-        <SectionTitle sub="Fasilitas baru menjadi aktif bila kedua persetujuan dicentang. Bila tidak, tersimpan sebagai DRAFT dan bisa dikonfirmasi nanti.">Persetujuan (pencatatan)</SectionTitle>
-        <div className="flex flex-wrap gap-6 text-[14px]">
-          <label className="flex items-center gap-2"><input type="checkbox" name="borrowing_ok" /> Borrowing Approval sudah dipenuhi</label>
-          <label className="flex items-center gap-2"><input type="checkbox" name="boc_ok" /> BOC Approval sudah dipenuhi</label>
-        </div>
+        <Notice tone="gray">Fasilitas disimpan sebagai DRAFT. Unggah dokumen persetujuan dan konfirmasi di halaman detailnya.</Notice>
         <div className="mt-4"><Label>Catatan</Label><textarea name="notes" defaultValue={v.notes} rows={2} className={cx(inputCls, "h-auto py-2")} /></div>
       </Card>
       {state?.error && <Notice tone="red" title="Fasilitas belum disimpan">{state.error}</Notice>}

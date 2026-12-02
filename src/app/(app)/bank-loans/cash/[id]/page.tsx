@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import { Pencil, Percent, Undo2 } from "lucide-react";
 import { pageGuard, hasPerm } from "@/lib/session";
 import { today } from "@/lib/today";
+import { listDocuments } from "@/lib/draft-documents";
 import { date, money, pct } from "@/lib/format";
 import {
   Badge, Card, CardBody, CardHead, cx, Field, FieldGrid, inputCls, Label, LinkButton, Notice, PageHeader, StatusBadge, TableWrap,
 } from "@/components/ui";
 import { ActionDialog, SubmitButton } from "@/components/ui/client";
-import { confirmCashFacility, discardCashDraft, recordCashEvent, reverseCashEvent } from "../actions";
+import { DocumentsCard } from "../../documents-card";
+import { confirmCashFacility, discardCashDraft, recordCashEvent, removeCashDocument, reverseCashEvent, uploadCashDocument } from "../actions";
 import { loadDetail } from "../store";
 
 export const metadata: Metadata = { title: "Detail Bank Loan Tunai" };
@@ -50,6 +52,8 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
   const d = await loadDetail(id, today());
   if (!d) notFound();
   const can = hasPerm(s, "facility.write");
+  const documents = await listDocuments("BANK_CASH_FACILITY", id);
+  const seen = (d.row as { updated_at?: string | null }).updated_at ?? "";
   const drawdowns = d.replay.drawdowns;
   const choices = drawdowns.map((x) => ({ id: x.id, label: `${date(x.periods[0]?.start ?? "")} · ${money(x.principal, 0)} · ${x.tenor}${x.repaidOn ? " · lunas" : ""}` }));
   const hidden = { facility_id: id, seen: String(d.lastSeq) };
@@ -64,7 +68,7 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
             {can && d.status === "DRAFT" && (
               <>
                 <LinkButton href={`/bank-loans/cash/${id}/edit`} variant="outline"><Pencil size={16} /> Ubah</LinkButton>
-                <ActionDialog trigger={<>Buang draf</>} triggerVariant="outline" variant="danger" title="Buang draf ini?" action={discardCashDraft} hidden={{ id }} confirmLabel="Buang draf"
+                <ActionDialog trigger={<>Buang draf</>} triggerVariant="outline" variant="danger" title="Buang draf ini?" action={discardCashDraft} hidden={{ id, seen }} confirmLabel="Buang draf"
                   description="Draf dibatalkan dan tidak tampil lagi di daftar maupun laporan. Nomor perjanjiannya bisa dipakai lagi. Tindakan ini tidak bisa diurungkan." />
               </>
             )}
@@ -77,11 +81,11 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
       {d.status === "DRAFT" && (
         <div className="mb-5">
           <Notice tone="yellow" title="Fasilitas masih DRAFT">
-            Belum menerima transaksi. Centang kedua persetujuan untuk mengaktifkan.
+            Belum menerima transaksi. Unggah dokumen Borrowing dan BOC pada kartu Lampiran, lalu centang kedua persetujuan untuk mengaktifkan.
             {can && (
               <form action={confirmCashFacility} className="mt-3 flex flex-wrap items-center gap-4 text-[14px]">
                 <input type="hidden" name="id" value={id} />
-                <input type="hidden" name="seen" value={(d.row as { updated_at?: string | null }).updated_at ?? ""} />
+                <input type="hidden" name="seen" value={seen} />
                 <label className="flex items-center gap-2"><input type="checkbox" name="borrowing_ok" /> Borrowing Approval</label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="boc_ok" /> BOC Approval</label>
                 <SubmitButton size="sm">Konfirmasi</SubmitButton>
@@ -105,6 +109,8 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
           </FieldGrid>
         </CardBody>
       </Card>
+
+      <DocumentsCard facilityId={id} documents={documents} editable={can && d.status === "DRAFT"} upload={uploadCashDocument} remove={removeCashDocument} />
 
       <Card className="mt-5">
         <CardHead title="Versi fasilitas" sub="Syarat berlaku sejak tanggal berlakunya. Transaksi lama tidak dihitung ulang." />

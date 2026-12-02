@@ -59,7 +59,7 @@ async function outcome(run: Promise<unknown>) {
 
 const cases = [
   {
-    name: "bank cash", table: "bank_cash_facility", row: cashRow, list: "/bank-loans/cash",
+    name: "bank cash", table: "bank_cash_facility", entity: "BANK_CASH_FACILITY", row: cashRow, list: "/bank-loans/cash",
     create: createCashFacility, update: updateCashDraft, discard: discardCashDraft, confirm: confirmCashFacility,
     feeds: async () => [...(await loadCashInputs()), ...(await loadCashOverview()).inputs].map((i) => i.row.agreement_number),
     values: () => cashFormValues(cashRow as unknown as CashDraftRow), seen: "",
@@ -68,7 +68,7 @@ const cases = [
     detail: (id: string) => loadDetail(id, "2026-06-10"),
   },
   {
-    name: "non-cash", table: "bank_noncash_agreement", row: nonRow, list: "/bank-loans/noncash-agreements",
+    name: "non-cash", table: "bank_noncash_agreement", entity: "BANK_NONCASH_AGREEMENT", row: nonRow, list: "/bank-loans/noncash-agreements",
     create: createNonCashAgreement, update: updateNonCashDraft, discard: discardNonCashDraft, confirm: confirmNonCashAgreement,
     feeds: async () => (await loadAgreements()).map((a) => a.agreement_number),
     values: () => nonCashFormValues({ ...nonRow, bank: { name: "Bank A" } }), seen: SEEN,
@@ -81,6 +81,8 @@ const cases = [
 const seed = () =>
   (holder.db = createFakeDb({
     bank: [{ id: "b1", name: "Bank A", is_deleted: false, is_active: true }],
+    attachment: [["BANK_CASH_FACILITY", "c1"], ["BANK_NONCASH_AGREEMENT", "n1"]].flatMap(([entity, id]) =>
+      ["BORROWING_APPROVAL", "BOC_APPROVAL"].map((category) => ({ id: `${id}-${category}`, entity_type: entity, entity_id: id, category, file_name: `${category}.pdf`, is_deleted: false }))),
     bank_cash_facility: [structuredClone(cashRow), { ...structuredClone(cashRow), id: "c2", agreement_number: "BNK-LAIN" }],
     bank_noncash_agreement: [structuredClone(nonRow), { ...structuredClone(nonRow), id: "n2", agreement_number: "NC-LAIN" }],
   }));
@@ -114,7 +116,7 @@ describe.each(cases)("draf $name", (c) => {
   const rows = () => holder.db!.tables[c.table];
   const draft = () => rows()[0];
   const submit = (over: Values = {}) => outcome(c.update(undefined, form({ ...c.values(), id: String(c.row.id), seen: c.seen, ...over })));
-  const throwAway = (id = String(c.row.id)) => outcome(c.discard(form({ id })));
+  const throwAway = (id = String(c.row.id), seen = c.seen) => outcome(c.discard(form({ id, seen })));
   const untouched = () => structuredClone(draft());
   const confirm = (seen = c.seen) => outcome(c.confirm(form({ id: String(c.row.id), seen, borrowing_ok: "on", boc_ok: "on" })));
   const changeBeforeWrite = (change: Record<string, unknown>) => {
@@ -139,11 +141,9 @@ describe.each(cases)("draf $name", (c) => {
       expect(draft().updated_at).not.toBe(c.row.updated_at);
     });
 
-    it("satu centang tetap DRAFT, dua centang menjadi ACTIVE", async () => {
-      await submit({ borrowing_ok: "on" });
-      expect(draft()).toMatchObject({ status: "DRAFT", borrowing_approval_ok: true, boc_approval_ok: false });
-      await submit({ borrowing_ok: "on", boc_ok: "on", seen: String(draft().updated_at) });
-      expect(draft()).toMatchObject({ status: "ACTIVE", borrowing_approval_ok: true, boc_approval_ok: true });
+    it("tidak pernah menjadi ACTIVE lewat ubah, juga bila centang dikirim", async () => {
+      await submit({ borrowing_ok: "on", boc_ok: "on" });
+      expect(draft()).toMatchObject({ status: "DRAFT", borrowing_approval_ok: false, boc_approval_ok: false });
     });
 
     it("menolak isian tidak sah tanpa mengubah apa pun", async () => {
@@ -227,6 +227,13 @@ describe.each(cases)("draf $name", (c) => {
   });
 
   describe("AC-3 buang", () => {
+    it("menolak halaman yang dibuka sebelum draf diubah", async () => {
+      await submit({ plafond_amount: "7000" });
+      const before = untouched();
+      expect((await throwAway()).err).toMatch(/diubah atau diproses pengguna lain/);
+      expect(draft()).toEqual(before);
+    });
+
     it("menandai CANCELLED dan terhapus, hilang dari daftar dan detail", async () => {
       expect(await c.listed()).toContain(c.row.agreement_number);
       const res = await throwAway();

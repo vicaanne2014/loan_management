@@ -6,8 +6,10 @@ import { date, money } from "@/lib/format";
 import { Badge, Card, CardBody, CardHead, Field, FieldGrid, LinkButton, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { ActionDialog, SubmitButton } from "@/components/ui/client";
 import { agreementView } from "@/lib/data/noncash";
+import { listDocuments } from "@/lib/draft-documents";
 import { NONCASH_TYPE_LABEL, type NonCashType } from "@/lib/noncash-input";
-import { closeNonCashAgreement, confirmNonCashAgreement, discardNonCashDraft } from "../actions";
+import { DocumentsCard } from "../../documents-card";
+import { closeNonCashAgreement, confirmNonCashAgreement, discardNonCashDraft, removeNonCashDocument, uploadNonCashDocument } from "../actions";
 import { loadAgreement } from "../store";
 
 export const metadata: Metadata = { title: "Detail Fasilitas Non-Cash" };
@@ -19,6 +21,7 @@ export default async function NonCashAgreementDetail({ params }: { params: Promi
   if (!row) notFound();
   const v = agreementView(row, today());
   const can = hasPerm(s, "facility.write");
+  const documents = await listDocuments("BANK_NONCASH_AGREEMENT", id);
   return (
     <>
       <PageHeader
@@ -28,14 +31,14 @@ export default async function NonCashAgreementDetail({ params }: { params: Promi
       {can && v.status === "DRAFT" && (
         <div className="mb-5 flex justify-end gap-2">
           <LinkButton href={`/bank-loans/noncash-agreements/${id}/edit`} variant="outline">Ubah</LinkButton>
-          <ActionDialog trigger={<>Buang draf</>} triggerVariant="outline" variant="danger" title="Buang draf ini?" action={discardNonCashDraft} hidden={{ id }} confirmLabel="Buang draf"
+          <ActionDialog trigger={<>Buang draf</>} triggerVariant="outline" variant="danger" title="Buang draf ini?" action={discardNonCashDraft} hidden={{ id, seen: row.updated_at ?? "" }} confirmLabel="Buang draf"
             description="Draf dibatalkan dan tidak tampil lagi di daftar maupun laporan. Nomor perjanjiannya bisa dipakai lagi. Tindakan ini tidak bisa diurungkan." />
         </div>
       )}
       {v.status === "DRAFT" && (
         <div className="mb-5">
           <Notice tone="yellow" title="Fasilitas masih DRAFT">
-            {can ? "Centang kedua persetujuan untuk mengaktifkan." : "Menunggu persetujuan Borrowing dan BOC dicatat oleh Treasury Admin."}
+            {can ? "Unggah dokumen Borrowing dan BOC pada kartu Lampiran, lalu centang kedua persetujuan untuk mengaktifkan." : "Menunggu persetujuan Borrowing dan BOC dicatat oleh Treasury Admin."}
             {can && (
               <form action={confirmNonCashAgreement} className="mt-3 flex flex-wrap items-center gap-4 text-[14px]">
                 <input type="hidden" name="id" value={id} />
@@ -69,6 +72,7 @@ export default async function NonCashAgreementDetail({ params }: { params: Promi
           </FieldGrid>
         </CardBody>
       </Card>
+      <DocumentsCard facilityId={id} documents={documents} editable={can && v.status === "DRAFT"} upload={uploadNonCashDocument} remove={removeNonCashDocument} />
     </>
   );
 }
