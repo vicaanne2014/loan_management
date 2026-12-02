@@ -34,4 +34,8 @@ begin
     execute 'revoke all on bank_cash_amendment from service_role';
     execute 'grant select, insert on bank_cash_amendment to service_role';
   end if;
+  if to_regclass('public.subsidiary_loan_summary') is not null and exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'revoke all on subsidiary_loan_summary from service_role';
+    execute 'grant select, insert, update on subsidiary_loan_summary to service_role';
+  end if;
 end $$;
