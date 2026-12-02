@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
 import { Card, cx, inputCls, Label, LinkButton, Notice, SectionTitle } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/client";
+import { useKeptForm } from "@/components/ui/use-kept-form";
 import { createNonCash } from "../../actions";
 
 export function NonCashForm({ banks }: { banks: { id: string; name: string }[] }) {
-  const [state, action] = useActionState(createNonCash, undefined);
+  const { state, pending, onSubmit } = useKeptForm(createNonCash, undefined);
   return (
-    <form action={action} className="max-w-[900px] space-y-5">
+    <form onSubmit={onSubmit} className="max-w-[900px] space-y-5">
       <Card className="p-6">
         <SectionTitle sub="Tidak ada approval gate untuk instrumen non-cash — dikonfirmasi di demo 25 Sep 2026 (OQ-27). Cukup catat dan lampirkan dokumennya.">
           Instrumen
@@ -36,7 +36,7 @@ export function NonCashForm({ banks }: { banks: { id: string; name: string }[] }
         </div>
       </Card>
       {state?.error && <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
-      <div className="flex justify-end gap-2"><LinkButton href="/bank-loans/noncash" variant="outline">Batal</LinkButton><SubmitButton>Simpan</SubmitButton></div>
+      <div className="flex justify-end gap-2"><LinkButton href="/bank-loans/noncash" variant="outline">Batal</LinkButton><SubmitButton pending={pending}>Simpan</SubmitButton></div>
     </form>
   );
 }

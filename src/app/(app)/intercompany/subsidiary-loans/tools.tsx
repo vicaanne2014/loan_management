@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useRef } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { Plus, Upload, X } from "lucide-react";
 import { btn, cx, inputCls, Label, Notice } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/client";
+import { useKeptForm } from "@/components/ui/use-kept-form";
 import { saveSubsidiaryLoan, uploadSubsidiaryCsv, type UploadState } from "./actions";
 
 const num = cx(inputCls, "num text-right");
@@ -22,13 +23,17 @@ function Modal({ title, dialogRef, children }: { title: string; dialogRef: React
 
 export function ManualForm() {
   const ref = useRef<HTMLDialogElement>(null);
-  const [state, action] = useActionState<UploadState, FormData>(saveSubsidiaryLoan, undefined);
+  const formRef = useRef<HTMLFormElement>(null);
+  const { state, pending, onSubmit } = useKeptForm<UploadState>(saveSubsidiaryLoan, undefined);
+  useEffect(() => {
+    if (state?.ok) formRef.current?.reset();
+  }, [state]);
   return (
     <>
       <button type="button" onClick={() => ref.current?.showModal()} className={btn("outline")}><Plus size={16} /> Tambah atau perbarui</button>
       <Modal title="Tambah atau perbarui baris" dialogRef={ref}>
         <p className="mb-3 text-[13px] text-muted">Baris dengan pemberi, penerima, dan mata uang yang sama (huruf besar kecil diabaikan) diperbarui nilainya.</p>
-        <form action={action} className="grid gap-3 sm:grid-cols-2">
+        <form ref={formRef} onSubmit={onSubmit} className="grid gap-3 sm:grid-cols-2">
           <div><Label required>Pemberi</Label><input name="pemberi" required className={inputCls} /></div>
           <div><Label required>Penerima</Label><input name="penerima" required className={inputCls} /></div>
           <div><Label required>Mata uang</Label><select name="mata_uang" className={inputCls}><option>USD</option><option>IDR</option></select></div>
@@ -37,7 +42,7 @@ export function ManualForm() {
           <div><Label required>Jatuh tempo</Label><input type="date" name="jatuh_tempo" required className={inputCls} /></div>
           <div className="sm:col-span-2 flex items-center justify-between gap-3">
             <span className="text-[13px]">{state?.error ? <span className="text-pama-red">{state.error}</span> : state?.ok}</span>
-            <SubmitButton>Simpan</SubmitButton>
+            <SubmitButton pending={pending}>Simpan</SubmitButton>
           </div>
         </form>
       </Modal>

@@ -1,16 +1,16 @@
 "use client";
 
-import { useActionState } from "react";
 import { Card, cx, inputCls, Label, LinkButton, Notice, SectionTitle } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/client";
+import { useKeptForm } from "@/components/ui/use-kept-form";
 import { createCashFacility } from "../actions";
 
 const num = cx(inputCls, "num text-right");
 
 export function CashFacilityForm({ banks }: { banks: { id: string; name: string }[] }) {
-  const [state, action] = useActionState(createCashFacility, undefined);
+  const { state, pending, onSubmit } = useKeptForm(createCashFacility, undefined);
   return (
-    <form action={action} className="max-w-[900px] space-y-5">
+    <form onSubmit={onSubmit} className="max-w-[900px] space-y-5">
       <Card className="p-6">
         <SectionTitle>Perjanjian</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -52,7 +52,7 @@ export function CashFacilityForm({ banks }: { banks: { id: string; name: string 
         <div className="mt-4"><Label>Catatan</Label><textarea name="notes" rows={2} className={cx(inputCls, "h-auto py-2")} /></div>
       </Card>
       {state?.error && <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
-      <div className="flex justify-end gap-2"><LinkButton href="/bank-loans/cash" variant="outline">Batal</LinkButton><SubmitButton>Simpan</SubmitButton></div>
+      <div className="flex justify-end gap-2"><LinkButton href="/bank-loans/cash" variant="outline">Batal</LinkButton><SubmitButton pending={pending}>Simpan</SubmitButton></div>
     </form>
   );
 }

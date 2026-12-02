@@ -7,12 +7,12 @@ import { CheckCircle2, Loader2, Search, X, XCircle } from "lucide-react";
 import { btn, cx, inputCls, type Variant } from "./index";
 
 export function SubmitButton({
-  children, variant = "primary", size = "md", className, pendingText, disabled, name, value,
+  children, variant = "primary", size = "md", className, pendingText, disabled, name, value, pending: running,
 }: {
   children: ReactNode; variant?: Variant; size?: "sm" | "md"; className?: string; pendingText?: string;
-  disabled?: boolean; name?: string; value?: string;
+  disabled?: boolean; name?: string; value?: string; pending?: boolean;
 }) {
-  const { pending } = useFormStatus();
+  const pending = useFormStatus().pending || !!running;
   return (
     <button type="submit" name={name} value={value} disabled={pending || disabled} className={cx(btn(variant, size), className)}>
       {pending && <Loader2 size={16} className="animate-spin" />}

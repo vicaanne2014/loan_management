@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
 import { Card, cx, inputCls, Label, LinkButton, Notice, SectionTitle } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/client";
+import { useKeptForm } from "@/components/ui/use-kept-form";
 import { createLeasing } from "../../bank-loans/actions";
 
 export function LeasingForm({ lessors }: { lessors: { id: string; name: string }[] }) {
-  const [state, action] = useActionState(createLeasing, undefined);
+  const { state, pending, onSubmit } = useKeptForm(createLeasing, undefined);
   return (
-    <form action={action} className="max-w-[900px] space-y-5">
+    <form onSubmit={onSubmit} className="max-w-[900px] space-y-5">
       <Card className="p-6">
         <SectionTitle>Kontrak</SectionTitle>
         <div className="grid gap-4 sm:grid-cols-3">
@@ -38,7 +38,7 @@ export function LeasingForm({ lessors }: { lessors: { id: string; name: string }
         <div className="mt-4"><Notice tone="gray">Generator anuitas/flat hanya alat bantu. Jadwal resmi dari lembaga leasing dapat diunggah dan akan menggantikan hasil generator.</Notice></div>
       </Card>
       {state?.error && <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
-      <div className="flex justify-end gap-2"><LinkButton href="/leasing" variant="outline">Batal</LinkButton><SubmitButton>Simpan</SubmitButton></div>
+      <div className="flex justify-end gap-2"><LinkButton href="/leasing" variant="outline">Batal</LinkButton><SubmitButton pending={pending}>Simpan</SubmitButton></div>
     </form>
   );
 }

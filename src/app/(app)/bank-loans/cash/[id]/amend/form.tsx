@@ -1,9 +1,9 @@
 "use client";
 
 import Decimal from "decimal.js";
-import { useActionState } from "react";
 import { Card, cx, inputCls, Label, LinkButton, Notice, SectionTitle } from "@/components/ui";
 import { SubmitButton } from "@/components/ui/client";
+import { useKeptForm } from "@/components/ui/use-kept-form";
 import { amendCashFacility } from "../../actions";
 
 const num = cx(inputCls, "num text-right");
@@ -14,9 +14,9 @@ type Terms = { plafond: string; end: string; margins: Partial<Record<"1M" | "3M"
 export function AmendForm({ facilityId, seen, currency, terms, today, closedThrough }: {
   facilityId: string; seen: number; currency: string; terms: Terms; today: string; closedThrough: string | null;
 }) {
-  const [state, action] = useActionState(amendCashFacility, undefined);
+  const { state, pending, onSubmit } = useKeptForm(amendCashFacility, undefined);
   return (
-    <form action={action} className="max-w-[900px] space-y-5">
+    <form onSubmit={onSubmit} className="max-w-[900px] space-y-5">
       <input type="hidden" name="facility_id" value={facilityId} />
       <input type="hidden" name="seen" value={seen} />
       {closedThrough && <Notice tone="blue">Bulan sampai {closedThrough} sudah ditutup. Tanggal berlaku harus sesudah tanggal itu.</Notice>}
@@ -49,7 +49,7 @@ export function AmendForm({ facilityId, seen, currency, terms, today, closedThro
         <div className="mt-4"><Label>Catatan</Label><textarea name="notes" rows={2} className={cx(inputCls, "h-auto py-2")} /></div>
       </Card>
       {state?.error && <Notice tone="red" title="Amandemen belum disimpan">{state.error}</Notice>}
-      <div className="flex justify-end gap-2"><LinkButton href={`/bank-loans/cash/${facilityId}`} variant="outline">Batal</LinkButton><SubmitButton>Simpan amandemen</SubmitButton></div>
+      <div className="flex justify-end gap-2"><LinkButton href={`/bank-loans/cash/${facilityId}`} variant="outline">Batal</LinkButton><SubmitButton pending={pending}>Simpan amandemen</SubmitButton></div>
     </form>
   );
 }
