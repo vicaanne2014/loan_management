@@ -18,7 +18,7 @@ Model basis bunga (terbukti 31/31 baris kertas kerja KPP, selisih 0,00):
   * Bunga = basis × (benchmark + margin) × days ÷ 360 ; WHT = −15% bunga
   * Total = pokok + bunga + WHT (penjumlahan; WHT negatif)
 """
-import sys, uuid, datetime as dt
+import sys, uuid, json, datetime as dt
 from decimal import Decimal as D, ROUND_HALF_UP
 import openpyxl
 
@@ -146,7 +146,7 @@ sql.append("begin;")
 AUDITED = ['related_party','reference_rate','system_configuration','bank','lessor','loan_facility',
            'facility_approval','facility_amendment','attachment','external_facility','loan_transaction',
            'invoice_interest_queue','reminder_rule','bank_loan','bank_repayment_schedule',
-           'leasing_contract','leasing_installment']
+           'leasing_contract','leasing_installment','bank_noncash_facility','bank_cash_facility']
 for t in AUDITED:
     sql.append(f"alter table {t} disable trigger trg_audit_{t};")
 
@@ -672,6 +672,49 @@ bank_loan("BCA","BCA","BCA/KPK/2025/331","IDR",1_000_000_000_000,"FIXED","Fixed 
           dt.date(2025,7,1), dt.date(2030,7,1), 20, 50_000_000_000, "0.0725")
 sql.append(insert("bank_loan", bank_loans))
 sql.append(insert("bank_repayment_schedule", sched))
+
+
+# ---------------------------------------------------------------- bank loan non-cash (OQ-27)
+NC_NOTE = "Data demo — field & requirement belum final (ASUMSI), lihat OQ-27."
+sql.append(insert("bank_noncash_facility", [
+ dict(id="1a2b3c4d-5e6f-5a7b-8c9d-0e1f2a3b4c5d", bank_id=B["MANDIRI"], instrument_type="BANK_GARANSI", instrument_number="MDR/BG/2026/00871",
+      beneficiary_name="PT Adaro Energy Indonesia Tbk (customer)", guarantee_amount=D(15_000_000_000), currency_code="IDR",
+      issue_date=dt.date(2026,1,10), expiry_date=dt.date(2026,10,10), status="ACTIVE", notes=NC_NOTE, created_by=U["rina"]),
+ dict(id="2b3c4d5e-6f7a-5b8c-9d0e-1f2a3b4c5d6e", bank_id=B["BCA"], instrument_type="LC", instrument_number="BCA/LC/2025/00214",
+      beneficiary_name="Komatsu Ltd. (supplier alat berat)", guarantee_amount=D(4_200_000), currency_code="USD",
+      issue_date=dt.date(2025,11,1), expiry_date=dt.date(2027,11,1), status="ACTIVE", notes=NC_NOTE, created_by=U["rina"]),
+]))
+
+# ---------------------------------------------------------------- bank loan cash (tahap 2B)
+# Hanya fasilitas dan transaksi. Tutup bulan sengaja tidak diisi: itu aksi yang didemokan lewat aplikasi.
+CASH_NOTE = "Data demo bank cash."
+UNDRAWN_TIERS = [dict(minRatio="0.5", rate="0.0075"), dict(minRatio="0", rate="0.005")]
+UTIL_TIERS = [dict(minRatio="0.5", rate="0.0025"), dict(minRatio="0", rate="0.005")]
+INT_PERIOD1 = D("132455.5556")  # 8.000.000 x (4,30% + 2,25%) x 91 / 360
+cash_fac = dict(id=uid("bcf", "BCA-REV"), bank_id=B["BCA"], agreement_number="BCA/RCF/2026/0007", currency_code="USD",
+    facility_type="REVOLVING", plafond_amount=D(20_000_000), start_date=dt.date(2026,1,1), end_date=dt.date(2027,12,31),
+    margin_1m=D("0.0200"), margin_3m=D("0.0225"), margin_6m=D("0.0250"), arrangement_fee=D(50_000), fee_basis=None,
+    fee_tiers=json.dumps(dict(UNDRAWN=UNDRAWN_TIERS, UTILIZATION=UTIL_TIERS)), fee_payment_days=["03-31","06-30","09-30","12-31"],
+    borrowing_approval_ok=True, boc_approval_ok=True, status="ACTIVE", notes=CASH_NOTE + " Dasar fee belum ditetapkan Treasury (kedua hasil ditampilkan).", created_by=U["rina"])
+cash_draft = dict(id=uid("bcf", "MDR-TL"), bank_id=B["MANDIRI"], agreement_number="MDR/TL/2026/0031", currency_code="IDR",
+    facility_type="TERM_LOAN", plafond_amount=D(300_000_000_000), start_date=dt.date(2026,11,1), end_date=dt.date(2029,10,31),
+    margin_1m=None, margin_3m=D("0.0210"), margin_6m=None, arrangement_fee=D(0), fee_basis="UNDRAWN",
+    fee_tiers=json.dumps(dict(UNDRAWN=UNDRAWN_TIERS)), fee_payment_days=["06-30","12-31"],
+    borrowing_approval_ok=False, boc_approval_ok=False, status="DRAFT", notes=CASH_NOTE + " Menunggu persetujuan Borrowing dan BOC.", created_by=U["rina"])
+sql.append(insert("bank_cash_facility", [cash_fac, cash_draft]))
+dd1, dd2 = uid("bce", "BCA-REV", 1), uid("bce", "BCA-REV", 4)
+def cash_event(seq, typ, date, **kw):
+    row = dict(id=uid("bce", "BCA-REV", seq), facility_id=cash_fac["id"], seq=seq, event_type=typ, event_date=date,
+               drawdown_id=None, amount=None, tenor=None, benchmark_rate=None, period_start=None, created_by=U["rina"])
+    row.update(kw)
+    sql.append(insert("bank_cash_event", [row]))
+# Drawdown 1: 3 bulan, sudah roll over, bunga periode 1 dibayar. Drawdown 2: lunas. Drawdown 3: menunggu rate.
+cash_event(1, "DRAWDOWN", dt.date(2026,4,1), amount=D(8_000_000), tenor="3M", benchmark_rate=D("0.0430"))
+cash_event(2, "ROLLOVER", dt.date(2026,7,1), drawdown_id=dd1, benchmark_rate=D("0.0435"))
+cash_event(3, "INTEREST_PAYMENT", dt.date(2026,7,2), drawdown_id=dd1, period_start=dt.date(2026,4,1), amount=INT_PERIOD1)
+cash_event(4, "DRAWDOWN", dt.date(2026,8,10), amount=D(2_000_000), tenor="1M", benchmark_rate=D("0.0425"))
+cash_event(5, "REPAYMENT", dt.date(2026,9,10), drawdown_id=dd2, amount=D(2_000_000))
+cash_event(6, "DRAWDOWN", dt.date(2026,9,15), amount=D(1_500_000), tenor="1M")
 
 # ---------------------------------------------------------------- leasing
 contracts, inst = [], []

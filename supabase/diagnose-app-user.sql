@@ -25,3 +25,18 @@ select
   (select count(*) from bank) as bank,
   (select count(*) from loan_facility) as loan_facility,
   (select count(*) from bank_noncash_facility) as bank_noncash_facility;
+
+-- 6. Bank cash (migrasi 20261201000001 dan 20261201000002). Kolom kosong = migrasi belum dijalankan.
+select
+  to_regclass('public.bank_cash_facility') is not null as tabel_bank_cash_ada,
+  (select count(*) from information_schema.columns
+     where table_name = 'bank_cash_event' and column_name = 'period_start') as kolom_period_start_ada,
+  (select count(*) from pg_trigger where tgname like 'trg_bank_cash%' and not tgisinternal) as trigger_bank_cash;
+-- Harapan setelah kedua migrasi: true, 1, 5
+
+-- 7. Hak service_role pada tabel bank cash (harus append-only: tidak ada update/delete pada event dan fee_month)
+select table_name, string_agg(privilege_type, ',' order by privilege_type) as hak_service_role
+from information_schema.role_table_grants
+where grantee = 'service_role' and table_name in ('bank_cash_facility','bank_cash_event','bank_cash_fee_month')
+group by table_name order by table_name;
+-- Harapan: bank_cash_event INSERT,SELECT; bank_cash_fee_month INSERT,SELECT; bank_cash_facility INSERT,SELECT,UPDATE

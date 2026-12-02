@@ -15,3 +15,8 @@ export const SUPABASE_STUB = `
 
 export const seedSql = (file: string) =>
   readFileSync(file, "utf8").replaceAll("extensions.crypt", "crypt").replaceAll("extensions.gen_salt", "gen_salt");
+
+// Seed tanpa data bank cash. Dipakai uji migrasi yang menyiapkan database SEBELUM tabel bank cash ada
+// (seed.sql sekarang ikut mengisi bank_cash_*, yang baru dibuat oleh migrasi itu).
+export const seedWithoutBankCash = (file: string) =>
+  seedSql(file).replace(/^insert into bank_cash_[\s\S]*?;\r?\n/gm, "").replace(/^alter table bank_cash_\w+ (?:disable|enable) trigger .*;\r?\n/gm, "");

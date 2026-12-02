@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
+import { seedWithoutBankCash } from "@/lib/testing/pglite";
 
 const NEW_MIGRATION = "20261201000001_bank_cash_loan.sql";
 const NEW_TABLES = ["bank_cash_event", "bank_cash_facility", "bank_cash_fee_month"];
@@ -88,7 +89,7 @@ describe("AC-6 migrasi bank cash", () => {
     db = new PGlite({ extensions: { pgcrypto } });
     await db.exec(SUPABASE_STUB);
     for (const f of readdirSync(DIR).sort().filter((f) => f < NEW_MIGRATION)) await db.exec(sql(`${DIR}/${f}`));
-    await db.exec(sql("supabase/seed.sql"));
+    await db.exec(seedWithoutBankCash("supabase/seed.sql"));
     before = await snapshot();
     await db.exec("alter default privileges in schema public grant all on tables to service_role");
     await db.exec(sql(`${DIR}/${NEW_MIGRATION}`));

@@ -6,7 +6,14 @@
 --   1. supabase/migrations/20260924000001_schema.sql
 --   2. supabase/migrations/20260924000002_storage.sql
 --   3. supabase/migrations/20260925000001_noncash_bank_loan.sql
---   4. supabase/seed.sql
+--   4. supabase/migrations/20261201000001_bank_cash_loan.sql
+--   5. supabase/migrations/20261201000002_bank_cash_interest_payment.sql
+--   6. supabase/seed.sql
+--   7. supabase/fix-grants.sql   (pulihkan hak akses; aman dijalankan ulang)
+--
+-- Catatan: tabel bank_cash_event dan bank_cash_fee_month bersifat append-only
+-- (trigger melarang update/delete/truncate), tetapi `drop schema public cascade`
+-- tetap menghapusnya. Skrip ini menghapus SEMUA data bank cash.
 --
 -- Auth users yang dibuat seed (auth.users / auth.identities) juga perlu dibersihkan
 -- karena berada di luar schema public dan tidak ikut ter-drop oleh skrip ini.

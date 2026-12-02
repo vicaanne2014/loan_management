@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
-import { SUPABASE_STUB, seedSql } from "@/lib/testing/pglite";
+import { SUPABASE_STUB, seedSql, seedWithoutBankCash } from "@/lib/testing/pglite";
 
 const DIR = "supabase/migrations";
 const FIRST = "20261201000001_bank_cash_loan.sql";
@@ -54,7 +54,7 @@ describe("AC-5 migrasi kedua", () => {
     db = new PGlite({ extensions: { pgcrypto } });
     await db.exec(SUPABASE_STUB);
     for (const f of readdirSync(DIR).sort().filter((f) => f <= FIRST)) await db.exec(seedSql(`${DIR}/${f}`));
-    await db.exec(seedSql("supabase/seed.sql"));
+    await db.exec(seedWithoutBankCash("supabase/seed.sql"));
     userId = (await query<{ id: string }>("select id from app_user limit 1"))[0].id;
     const bankId = (await query<{ id: string }>("select id from bank limit 1"))[0].id;
     [{ id: facilityId }] = await query<{ id: string }>(

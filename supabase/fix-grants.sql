@@ -19,3 +19,15 @@ alter default privileges in schema public grant all on sequences to postgres, se
 alter default privileges in schema public grant execute on functions to postgres, service_role;
 
 -- anon / authenticated TIDAK diberi akses tabel maupun fungsi posting (sesuai migrasi 0001).
+
+-- Tabel bank cash bersifat append-only: pembatasan dari migrasi 20261201000001 ikut
+-- tertimpa oleh `grant all` di atas, jadi dipasang ulang di sini. Dilewati bila migrasi
+-- bank cash belum dijalankan.
+do $$
+begin
+  if to_regclass('public.bank_cash_facility') is not null and exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'revoke all on bank_cash_facility, bank_cash_event, bank_cash_fee_month from service_role';
+    execute 'grant select, insert, update on bank_cash_facility to service_role';
+    execute 'grant select, insert on bank_cash_event, bank_cash_fee_month to service_role';
+  end if;
+end $$;

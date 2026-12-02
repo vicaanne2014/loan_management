@@ -102,7 +102,7 @@ export function feeForPeriod(setup: FeeSetup, plafond: string, undrawn: string, 
   return {
     byUndrawn: publicFee(raw.UNDRAWN),
     byUtilization: publicFee(raw.UTILIZATION),
-    official: setup.basis ? money(raw[setup.basis]!.fee) : null,
+    official: setup.basis && raw[setup.basis] ? money(raw[setup.basis]!.fee) : null,
   };
 }
 
@@ -428,7 +428,7 @@ export function feeSchedule(facility: BankFacility, setup: FeeSetup, events: Ban
     undrawn: money(s.undrawn),
     byUndrawn: publicFee(s.fees.UNDRAWN),
     byUtilization: publicFee(s.fees.UTILIZATION),
-    official: setup.basis ? money(s.fees[setup.basis]!.fee) : null,
+    official: setup.basis && s.fees[setup.basis] ? money(s.fees[setup.basis]!.fee) : null,
   }));
 }
 
@@ -441,7 +441,7 @@ export function accruedFee(facility: BankFacility, setup: FeeSetup, events: Bank
   const segments = rawSchedule(facility, setup, events, monthEnd).filter((s) => s.start >= from);
   const tables = usableTables(setup);
   const total = (basis: FeeBasis) =>
-    tables[basis] ? money(segments.reduce((sum, s) => sum.plus(s.fees[basis]!.fee), new Decimal(0))) : null;
+    tables[basis] && segments.every((s) => s.fees[basis]) ? money(segments.reduce((sum, s) => sum.plus(s.fees[basis]!.fee), new Decimal(0))) : null;
 
   return {
     from,

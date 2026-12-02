@@ -21,8 +21,8 @@ alter table bank_loan disable trigger trg_audit_bank_loan;
 alter table bank_repayment_schedule disable trigger trg_audit_bank_repayment_schedule;
 alter table leasing_contract disable trigger trg_audit_leasing_contract;
 alter table leasing_installment disable trigger trg_audit_leasing_installment;
--- Ditambahkan manual (bukan dari generate-seed.py) — bank_noncash_facility bukan bagian perhitungan_loan.xlsx. Lihat OQ-27.
 alter table bank_noncash_facility disable trigger trg_audit_bank_noncash_facility;
+alter table bank_cash_facility disable trigger trg_audit_bank_cash_facility;
 
 -- Akun login (Supabase Auth) — mensimulasikan akun PamaFix
 insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -3037,11 +3037,31 @@ insert into bank_repayment_schedule (id, bank_loan_id, installment_no, due_date,
   ('bb55a5bd-a648-50de-90ea-8ebb087b5f71', '46585871-763a-587d-ab52-5a922b9d79bb', 19, '2030-04-01', '50000000000', '1812500000.0000', null, null, null, null),
   ('7122d6cd-2347-5bc4-a1fd-fb517078cbd7', '46585871-763a-587d-ab52-5a922b9d79bb', 20, '2030-07-01', '50000000000', '916319444.4444', null, null, null, null);
 
--- Bank Loan Non-Cash (bank garansi, LC) — OQ-27, monitoring murni, tanpa approval/bunga.
--- Data demo: satu bank garansi jatuh tempo dekat (untuk uji reminder), satu LC jangka panjang.
 insert into bank_noncash_facility (id, bank_id, instrument_type, instrument_number, beneficiary_name, guarantee_amount, currency_code, issue_date, expiry_date, status, notes, created_by) values
   ('1a2b3c4d-5e6f-5a7b-8c9d-0e1f2a3b4c5d', 'f60244dc-fda9-5cb5-a0a8-093773050a55', 'BANK_GARANSI', 'MDR/BG/2026/00871', 'PT Adaro Energy Indonesia Tbk (customer)', '15000000000', 'IDR', '2026-01-10', '2026-10-10', 'ACTIVE', 'Data demo — field & requirement belum final (ASUMSI), lihat OQ-27.', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695'),
   ('2b3c4d5e-6f7a-5b8c-9d0e-1f2a3b4c5d6e', '86c1e0d4-d912-5fcb-8477-8fa637e751d0', 'LC', 'BCA/LC/2025/00214', 'Komatsu Ltd. (supplier alat berat)', '4200000', 'USD', '2025-11-01', '2027-11-01', 'ACTIVE', 'Data demo — field & requirement belum final (ASUMSI), lihat OQ-27.', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
+
+insert into bank_cash_facility (id, bank_id, agreement_number, currency_code, facility_type, plafond_amount, start_date, end_date, margin_1m, margin_3m, margin_6m, arrangement_fee, fee_basis, fee_tiers, fee_payment_days, borrowing_approval_ok, boc_approval_ok, status, notes, created_by) values
+  ('89595ddf-b256-5638-840b-c6e48b0ef746', '86c1e0d4-d912-5fcb-8477-8fa637e751d0', 'BCA/RCF/2026/0007', 'USD', 'REVOLVING', '20000000', '2026-01-01', '2027-12-31', '0.0200', '0.0225', '0.0250', '50000', null, '{"UNDRAWN": [{"minRatio": "0.5", "rate": "0.0075"}, {"minRatio": "0", "rate": "0.005"}], "UTILIZATION": [{"minRatio": "0.5", "rate": "0.0025"}, {"minRatio": "0", "rate": "0.005"}]}', array['03-31','06-30','09-30','12-31']::text[], true, true, 'ACTIVE', 'Data demo bank cash. Dasar fee belum ditetapkan Treasury (kedua hasil ditampilkan).', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695'),
+  ('6f45acec-5daa-5ecc-b74e-78245086856c', 'f60244dc-fda9-5cb5-a0a8-093773050a55', 'MDR/TL/2026/0031', 'IDR', 'TERM_LOAN', '300000000000', '2026-11-01', '2029-10-31', null, '0.0210', null, '0', 'UNDRAWN', '{"UNDRAWN": [{"minRatio": "0.5", "rate": "0.0075"}, {"minRatio": "0", "rate": "0.005"}]}', array['06-30','12-31']::text[], false, false, 'DRAFT', 'Data demo bank cash. Menunggu persetujuan Borrowing dan BOC.', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
+
+insert into bank_cash_event (id, facility_id, seq, event_type, event_date, drawdown_id, amount, tenor, benchmark_rate, period_start, created_by) values
+  ('21f75cc9-e80f-5afd-a24c-aa98440f4797', '89595ddf-b256-5638-840b-c6e48b0ef746', 1, 'DRAWDOWN', '2026-04-01', null, '8000000', '3M', '0.0430', null, 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
+
+insert into bank_cash_event (id, facility_id, seq, event_type, event_date, drawdown_id, amount, tenor, benchmark_rate, period_start, created_by) values
+  ('f7d8e286-a2f9-5605-907b-22258ee35f35', '89595ddf-b256-5638-840b-c6e48b0ef746', 2, 'ROLLOVER', '2026-07-01', '21f75cc9-e80f-5afd-a24c-aa98440f4797', null, null, '0.0435', null, 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
+
+insert into bank_cash_event (id, facility_id, seq, event_type, event_date, drawdown_id, amount, tenor, benchmark_rate, period_start, created_by) values
+  ('989525b9-2cc3-5e63-b1f7-8dd456233739', '89595ddf-b256-5638-840b-c6e48b0ef746', 3, 'INTEREST_PAYMENT', '2026-07-02', '21f75cc9-e80f-5afd-a24c-aa98440f4797', '132455.5556', null, null, '2026-04-01', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
+
+insert into bank_cash_event (id, facility_id, seq, event_type, event_date, drawdown_id, amount, tenor, benchmark_rate, period_start, created_by) values
+  ('70a57609-41ac-5c64-bf37-643050e9b3b3', '89595ddf-b256-5638-840b-c6e48b0ef746', 4, 'DRAWDOWN', '2026-08-10', null, '2000000', '1M', '0.0425', null, 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
+
+insert into bank_cash_event (id, facility_id, seq, event_type, event_date, drawdown_id, amount, tenor, benchmark_rate, period_start, created_by) values
+  ('f93be22f-5d26-5a02-9f4f-512f88860287', '89595ddf-b256-5638-840b-c6e48b0ef746', 5, 'REPAYMENT', '2026-09-10', '70a57609-41ac-5c64-bf37-643050e9b3b3', '2000000', null, null, null, 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
+
+insert into bank_cash_event (id, facility_id, seq, event_type, event_date, drawdown_id, amount, tenor, benchmark_rate, period_start, created_by) values
+  ('46feab04-013f-585f-bf7a-f18cd3a74dec', '89595ddf-b256-5638-840b-c6e48b0ef746', 6, 'DRAWDOWN', '2026-09-15', null, '1500000', '1M', null, null, 'ebfd2669-dccb-5c79-82fd-3ba8056f1695');
 
 insert into leasing_contract (id, lessor_id, contract_number, asset_description, asset_serial, fixed_asset_number, currency_code, acquisition_value, down_payment, financed_amount, tenor_months, interest_rate, start_date, status, created_by) values
   ('7dccd3f2-0dc8-5184-9af1-094bcb73c0f1', '4c9eebb5-84a3-5da7-99f2-d39ce9803f7b', 'KAF/PAMA/2025/0087', 'Komatsu HD785-7 Dump Truck (2 unit)', 'HD785-7-J21887, J21890', 'FA-500120887', 'USD', '3200000', '640000', '2560000', 36, '0.0690', '2025-03-01', 'ACTIVE', 'ebfd2669-dccb-5c79-82fd-3ba8056f1695'),
@@ -3283,4 +3303,5 @@ alter table bank_repayment_schedule enable trigger trg_audit_bank_repayment_sche
 alter table leasing_contract enable trigger trg_audit_leasing_contract;
 alter table leasing_installment enable trigger trg_audit_leasing_installment;
 alter table bank_noncash_facility enable trigger trg_audit_bank_noncash_facility;
+alter table bank_cash_facility enable trigger trg_audit_bank_cash_facility;
 commit;
