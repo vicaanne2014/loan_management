@@ -261,9 +261,12 @@ describe("AC-5 aturan transaksi", () => {
     expect(() => run([draw, repay("2026-06-08", "1")], facility, "2026-05-20")).toThrow(/pokok penuh/i);
   });
 
-  it("pelunasan sesudah jatuh tempo diberi peringatan hari tanpa bunga", () => {
-    const late = run([draw, repay("2026-08-08")], facility, "2026-08-31").drawdowns[0].periods[0];
-    expect(late.warnings.join(" ")).toMatch(/61 hari.*tidak dihitung/i);
+  it("pelunasan sesudah jatuh tempo memakai periode otomatis yang butuh rate dan tidak lagi membuang bunga hari terlambat", () => {
+    expect(() => run([draw, repay("2026-08-08")], facility, "2026-08-31")).toThrow(/menunggu rate/i);
+    const rate: BankEvent = { type: "RATE", drawdownId: "d1", periodStart: "2026-07-08", benchmarkRate: "0.0215" };
+    const late = run([draw, rate, repay("2026-08-08")], facility, "2026-08-31").drawdowns[0].periods.at(-1)!;
+    expect(late).toMatchObject({ automatic: true, start: "2026-07-08", end: "2026-08-08", status: "PAID" });
+    expect(late.warnings).toEqual([]);
     expect(run([draw, repay("2026-06-08")]).drawdowns[0].periods[0].warnings).toEqual([]);
   });
 

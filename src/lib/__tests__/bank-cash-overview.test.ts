@@ -19,14 +19,20 @@ const asOf = "2026-06-10";
 const input = (id: string, events: EventRow[], over: Partial<FacilityRow> = {}): CashInput => ({ row: facility(id, over), events });
 
 describe("AC-1 ringkasan bank di Dashboard", () => {
-  it("menjumlah outstanding dan undrawn fasilitas aktif, lalu menghitung periode tanpa rate", () => {
+  it("menjumlah outstanding dan undrawn fasilitas aktif, lalu menghitung periode tanpa rate termasuk periode otomatis", () => {
     const s = bankSummary([input("f1", [drawn, noRate])], asOf, "IDR");
-    expect(s).toMatchObject({ count: 1, outstanding: "600000000.0000", undrawn: "400000000.0000", waitingRate: 1 });
+    expect(s).toMatchObject({ count: 1, outstanding: "600000000.0000", undrawn: "400000000.0000", waitingRate: 2 });
   });
 
   it("jatuh tempo terdekat memuat pokok ditambah bunga bila rate diketahui", () => {
-    const s = bankSummary([input("f1", [drawn, noRate])], asOf, "IDR");
+    const s = bankSummary([input("f1", [drawn])], "2026-06-05", "IDR");
     expect(s.next).toEqual({ date: "2026-06-08", amount: "401205555.5556", name: "Bank A", facilityId: "f1" });
+  });
+
+  it("drawdown yang lewat jatuh tempo tanpa pelunasan memunculkan bunga terhutang sebagai yang terdekat dan satu periode otomatis menunggu rate", () => {
+    const s = bankSummary([input("f1", [drawn])], asOf, "IDR");
+    expect(s).toMatchObject({ outstanding: "400000000.0000", waitingRate: 1 });
+    expect(s.next).toEqual({ date: "2026-06-08", amount: "1205555.5556", name: "Bank A", facilityId: "f1" });
   });
 
   it("drawdown yang sudah dibalik atau dilunasi tidak dihitung", () => {
@@ -81,11 +87,18 @@ describe("AC-1 ringkasan bank di Dashboard", () => {
 
 describe("AC-2 daftar jatuh tempo bank cash", () => {
   it("memuat akhir periode drawdown terbuka dengan bunga dan pokok, dan akhir fasilitas", () => {
-    const items = bankDueItems([input("f1", [drawn])], asOf);
+    const items = bankDueItems([input("f1", [drawn])], "2026-06-05");
     expect(items).toContainEqual(expect.objectContaining({
-      kind: "PERIOD_END", facilityId: "f1", drawdownId: "e1", due: "2026-06-08", days: -2, principal: "400000000.0000", interest: "1205555.5556", amount: "401205555.5556", waitingRate: false,
+      kind: "PERIOD_END", facilityId: "f1", drawdownId: "e1", due: "2026-06-08", days: 3, principal: "400000000.0000", interest: "1205555.5556", amount: "401205555.5556", waitingRate: false,
     }));
     expect(items).toContainEqual(expect.objectContaining({ kind: "FACILITY_END", due: "2028-12-31", principal: "400000000.0000" }));
+  });
+
+  it("periode yang terlewat menjadi bunga terhutang terlambat dan periode otomatis menunggu rate", () => {
+    const items = bankDueItems([input("f1", [drawn])], asOf);
+    expect(items).toContainEqual(expect.objectContaining({ kind: "OWED_INTEREST", due: "2026-06-08", days: -2, interest: "1205555.5556", amount: "1205555.5556", waitingRate: false }));
+    expect(items).toContainEqual(expect.objectContaining({ kind: "PERIOD_END", due: "2026-07-08", days: 28, interest: null, amount: null, waitingRate: true }));
+    expect(items.filter((i) => i.kind === "PERIOD_END" && i.due === "2026-06-08")).toEqual([]);
   });
 
   it("periode tanpa rate tampil tanpa nilai", () => {

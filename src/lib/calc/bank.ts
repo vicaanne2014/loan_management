@@ -152,7 +152,8 @@ export function feeForPeriod(setup: FeeSetup, plafond: string, undrawn: string, 
   };
 }
 
-type Period = { start: string; end: string; benchmarkRate: string | null; interestPaidOn: string | null };
+type Period = { start: string; end: string; benchmarkRate: string | null; interestPaidOn: string | null; auto?: boolean };
+const MAX_AUTO_PERIODS = 600;
 type Drawdown = { id: string; date: string; principal: Decimal; tenor: BankTenor; repaidOn: string | null; periods: Period[] };
 
 const SAME_DAY_ORDER = { REPAYMENT: 0, ROLLOVER: 1, DRAWDOWN: 2 } as const;
@@ -177,6 +178,16 @@ function newPeriod(start: string, tenor: BankTenor, benchmarkRate: string | null
     benchmarkRate: hasValue(benchmarkRate) ? checkedRate(benchmarkRate) : null,
     interestPaidOn: null,
   };
+}
+
+function rollForward(drawdown: Drawdown, until: string) {
+  if (drawdown.repaidOn) return;
+  for (let steps = 0; ; steps++) {
+    const last = drawdown.periods[drawdown.periods.length - 1];
+    if (last.end >= until) return;
+    if (steps >= MAX_AUTO_PERIODS) throw new Error(`Terlalu banyak periode otomatis pada drawdown ${drawdown.id}. Periksa tanggal acuan ${until}.`);
+    drawdown.periods.push({ ...newPeriod(last.end, drawdown.tenor, null), auto: true });
+  }
 }
 
 function openDrawdown(drawdowns: Drawdown[], id: string): Drawdown {
@@ -208,6 +219,7 @@ function applyDated(facility: BankFacility, drawdowns: Drawdown[], event: DatedE
   }
 
   const drawdown = openDrawdown(drawdowns, event.drawdownId);
+  rollForward(drawdown, event.date);
   const current = drawdown.periods[drawdown.periods.length - 1];
   if (event.type === "ROLLOVER") {
     if (event.date !== current.end) throw new Error(`Rollover harus mulai pada akhir periode terakhir (${current.end}).`);
@@ -218,7 +230,8 @@ function applyDated(facility: BankFacility, drawdowns: Drawdown[], event: DatedE
     throw new Error(`Pelunasan harus pokok penuh ${money(drawdown.principal)}. Pelunasan sebagian tidak diizinkan.`);
   }
   if (event.date < current.end) {
-    throw new Error(`Pelunasan ${event.date} sebelum jatuh tempo periode berjalan (${current.end}).`);
+    if (!current.auto) throw new Error(`Pelunasan ${event.date} sebelum jatuh tempo periode berjalan (${current.end}).`);
+    current.end = event.date;
   }
   drawdown.repaidOn = event.date;
 }
@@ -255,13 +268,20 @@ function applyInterestPayment(facility: BankFacility, drawdowns: Drawdown[], eve
   period.interestPaidOn = event.date;
 }
 
-function ledgerOf(facility: BankFacility, events: RecordedEvent[]): Drawdown[] {
+function ledgerOf(facility: BankFacility, events: RecordedEvent[], until?: string): Drawdown[] {
   const versions = checkedVersions(facility);
   const drawdowns: Drawdown[] = [];
   events
     .filter((e): e is DatedEvent => e.type in SAME_DAY_ORDER)
     .sort((a, b) => a.date.localeCompare(b.date) || SAME_DAY_ORDER[a.type] - SAME_DAY_ORDER[b.type])
     .forEach((event) => applyDated(facility, drawdowns, event));
+  const horizonOf = (drawdownId: string) =>
+    events.reduce((latest, e) => {
+      if (e.type === "RATE" && e.drawdownId === drawdownId) return addDays(e.periodStart, 1) > latest ? addDays(e.periodStart, 1) : latest;
+      if (e.type === "INTEREST_PAYMENT" && e.drawdownId === drawdownId) return e.date > latest ? e.date : latest;
+      return latest;
+    }, until ?? "");
+  drawdowns.forEach((d) => rollForward(d, horizonOf(d.id)));
   events.filter((e): e is RateEvent => e.type === "RATE").forEach((event) => applyRate(drawdowns, event));
   events
     .filter((e): e is InterestEvent => e.type === "INTEREST_PAYMENT")
@@ -309,7 +329,7 @@ function dependentsOf(target: RecordedEvent, active: RecordedEvent[]): RecordedE
   return [];
 }
 
-function activeEvents(facility: BankFacility, events: BankEvent[]): RecordedEvent[] {
+function activeEvents(facility: BankFacility, events: BankEvent[], until?: string): RecordedEvent[] {
   const ids = events.flatMap((e) => (e.eventId ? [e.eventId] : []));
   const repeated = ids.find((id, i) => ids.indexOf(id) !== i);
   if (repeated) throw new Error(`Penanda transaksi ${repeated} dipakai dua kali.`);
@@ -335,28 +355,28 @@ function activeEvents(facility: BankFacility, events: BankEvent[]): RecordedEven
       );
     }
     const remaining = active.filter((e) => e !== target);
-    firstBreak ??= ledgerErrorOf(facility, active) ? null : ledgerErrorOf(facility, remaining);
+    firstBreak ??= ledgerErrorOf(facility, active, until) ? null : ledgerErrorOf(facility, remaining, until);
     active = remaining;
     reversed.add(event.reversesId);
     if (event.eventId) recorded.set(event.eventId, event);
   }
-  if (firstBreak && ledgerErrorOf(facility, active)) {
+  if (firstBreak && ledgerErrorOf(facility, active, until)) {
     throw new Error(`Tidak bisa dibalik karena transaksi lain bergantung padanya: ${firstBreak.message}`, { cause: firstBreak });
   }
   return active;
 }
 
-function ledgerErrorOf(facility: BankFacility, events: RecordedEvent[]): Error | null {
+function ledgerErrorOf(facility: BankFacility, events: RecordedEvent[], until?: string): Error | null {
   try {
-    ledgerOf(facility, events);
+    ledgerOf(facility, events, until);
     return null;
   } catch (cause) {
     return cause instanceof Error ? cause : new Error(String(cause));
   }
 }
 
-function buildLedger(facility: BankFacility, events: BankEvent[]): Drawdown[] {
-  return ledgerOf(facility, activeEvents(facility, events));
+function buildLedger(facility: BankFacility, events: BankEvent[], until?: string): Drawdown[] {
+  return ledgerOf(facility, activeEvents(facility, events, until), until);
 }
 
 function statusOf(drawdown: Drawdown, period: Period, asOf: string): PeriodStatus {
@@ -382,11 +402,6 @@ function warningsOf(facility: BankFacility, drawdown: Drawdown, period: Period):
   const warnings: string[] = [];
   const endInForce = termsAt(facility, period.end).end;
   if (period.end > endInForce) warnings.push(`Periode berakhir ${period.end}, melewati akhir fasilitas ${endInForce}.`);
-  const isLast = period === drawdown.periods[drawdown.periods.length - 1];
-  if (isLast && drawdown.repaidOn && drawdown.repaidOn > period.end) {
-    const late = daysBetween(period.end, drawdown.repaidOn);
-    warnings.push(`Dilunasi ${drawdown.repaidOn}, sesudah jatuh tempo ${period.end} tanpa rollover: bunga ${late} hari itu tidak dihitung.`);
-  }
   return warnings;
 }
 
@@ -403,6 +418,7 @@ function periodView(facility: BankFacility, drawdown: Drawdown, period: Period, 
     benchmarkRate: period.benchmarkRate,
     ...amounts,
     status: statusOf(drawdown, period, asOf),
+    automatic: !!period.auto,
     interestPaidOn: period.interestPaidOn,
     owes,
     interestOwed: owes ? amounts.interest : null,
@@ -411,7 +427,7 @@ function periodView(facility: BankFacility, drawdown: Drawdown, period: Period, 
 }
 
 export function replayBank(facility: BankFacility, events: BankEvent[], asOf: string) {
-  const drawdowns = viewAt(buildLedger(facility, events), asOf);
+  const drawdowns = viewAt(buildLedger(facility, events, asOf), asOf);
   const outstanding = drawdowns.filter((d) => !d.repaidOn).reduce((sum, d) => sum.plus(d.principal), new Decimal(0));
   const views = drawdowns.map((d) => ({
     id: d.id,
@@ -512,7 +528,7 @@ export function checkAmendment(facility: BankFacility, events: BankEvent[], vers
   const latest = [...(facility.versions ?? [])].sort((a, b) => a.from.localeCompare(b.from)).at(-1);
   if (latest && version.from <= latest.from) throw new Error(`Tanggal berlaku ${version.from} harus sesudah versi sebelumnya (${latest.from}).`);
   const amended: BankFacility = { ...facility, versions: [...(facility.versions ?? []), version] };
-  const ledger = buildLedger(amended, events);
+  const ledger = buildLedger(amended, events, version.from);
   if (version.end === undefined) return;
   for (const d of ledger.filter((x) => x.date <= version.from && (!x.repaidOn || x.repaidOn > version.from))) {
     const late = d.periods.find((p) => p.end > version.end!);

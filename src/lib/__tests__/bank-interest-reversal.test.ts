@@ -47,7 +47,7 @@ describe("AC-1 pembayaran bunga saja", () => {
     ["untuk periode yang tidak ada", { periodStart: "2026-05-09" }, /tidak ada periode/i],
     ["untuk drawdown yang tidak ada", { drawdownId: "dx" }, /tidak ditemukan/i],
   ])("menolak pembayaran %s", (_label, over, message) => {
-    expect(() => run([draw, roll1, pay(over)])).toThrow(message);
+    expect(() => run([draw, roll1, pay(over)], "2026-07-08")).toThrow(message);
   });
 
   it("menolak periode yang belum punya rate", () => {

@@ -85,7 +85,7 @@ describe("AC-1 pemuat dan Dashboard", () => {
       bank_loan: [{ id: "old", agreement_number: "OLD-1", currency_code: "IDR", limit_amount: "9999999999.0000", status: "ACTIVE", is_deleted: false, bank: { name: "Lama" }, bank_repayment_schedule: [] }],
     });
     const d = await dashboardData("IDR");
-    expect(d.bank).toMatchObject({ count: 1, outstanding: "400000000.0000", undrawn: "600000000.0000", waitingRate: 0 });
+    expect(d.bank).toMatchObject({ count: 1, outstanding: "400000000.0000", undrawn: "600000000.0000", waitingRate: 1 });
     expect(d.bank.next).toMatchObject({ date: "2026-06-08", name: "Bank A", facilityId: "f1" });
   });
 

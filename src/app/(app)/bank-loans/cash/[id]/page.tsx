@@ -140,7 +140,7 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
                         <td className="r">{p.interest === null ? "—" : pct(p.effectiveRate, 4)}</td>
                         <td className="r">{p.days}</td>
                         <td className="r">{money4(p.interest)}</td>
-                        <td><Badge tone={tone}>{label}</Badge></td>
+                        <td><Badge tone={tone}>{label}</Badge>{p.automatic && <Badge tone="gray" className="ml-1">Otomatis</Badge>}</td>
                         <td>{p.interestPaidOn ? date(p.interestPaidOn) : "—"}</td>
                         <td className="r">{p.owes ? money4(p.interestOwed) : "—"}</td>
                       </tr>
