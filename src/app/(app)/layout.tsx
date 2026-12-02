@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Bookmark, ChevronDown, History, LogOut, Repeat } from "lucide-react";
 import { requireSession } from "@/lib/session";
 import { menuFor } from "@/lib/rbac";
+import { REPORTS } from "@/lib/reports";
 import { PamaFixLogo } from "@/components/brand";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Flash } from "@/components/ui/client";
@@ -11,6 +12,9 @@ import { signOut, switchRole } from "../auth-actions";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireSession();
   const initial = s.user.full_name.charAt(0).toUpperCase();
+  const menu = menuFor(s.role).map((g) => g.key === "reports"
+    ? { ...g, href: undefined, items: REPORTS.map((r) => ({ label: r.name, href: `/reports/${r.id}` })) }
+    : g);
 
   return (
     <div className="min-h-dvh">
@@ -61,7 +65,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
       <div className="flex">
         <aside className="sticky top-[88px] hidden h-[calc(100dvh-88px)] w-[300px] shrink-0 overflow-y-auto border-r border-line bg-white lg:block no-print">
-          <Sidebar menu={menuFor(s.role)} />
+          <Sidebar menu={menu} />
         </aside>
         <main className="min-w-0 flex-1 px-4 py-7 sm:px-8 print-full">
           <Suspense>
@@ -77,7 +81,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           Menu
         </summary>
         <div className="absolute bottom-16 right-0 max-h-[70dvh] w-[290px] overflow-y-auto rounded-xl border border-line bg-white shadow-2xl">
-          <Sidebar menu={menuFor(s.role)} />
+          <Sidebar menu={menu} />
         </div>
       </details>
     </div>

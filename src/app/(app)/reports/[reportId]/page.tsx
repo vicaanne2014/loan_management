@@ -38,7 +38,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
 
   return (
     <>
-      <PageHeader crumbs={[{ label: "Laporan", href: "/reports" }, { label: def.id }]} back="/reports" title={`${def.id} — ${def.name}`}
+      <PageHeader crumbs={[{ label: "Laporan" }, { label: def.id }]} title={`${def.id} — ${def.name}`}
         actions={res && (
           <>
             {def.formats.includes("xlsx") && <a href={`/api/export/report/${def.id}?${qs}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-pama-green px-4 text-[14px] font-medium text-white hover:brightness-95"><Download size={16} /> Excel</a>}
