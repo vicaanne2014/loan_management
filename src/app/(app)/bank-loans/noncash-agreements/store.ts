@@ -1,7 +1,7 @@
 import { db } from "@/lib/supabase/server";
 import type { AgreementRow } from "@/lib/data/noncash";
 
-const COLS = "id, bank_id, agreement_number, facility_type, currency_code, plafond_amount::text, start_date, end_date, borrowing_approval_ok, boc_approval_ok, status, notes, bank(name)";
+const COLS = "id, bank_id, agreement_number, facility_type, currency_code, plafond_amount::text, start_date, end_date, borrowing_approval_ok, boc_approval_ok, status, notes, updated_at, bank(name)";
 const PAGE = 1000;
 
 export async function loadAgreements(): Promise<AgreementRow[]> {

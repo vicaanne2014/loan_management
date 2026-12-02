@@ -22,6 +22,7 @@ Dibangun dengan **Next.js 16 + Supabase**, tampilan mengikuti PamaFix (login →
    - `supabase/migrations/20261202000001_bank_cash_amendment.sql` — amandemen fasilitas bank cash (plafon, tanggal akhir, margin; append-only)
    - `supabase/migrations/20261203000001_subsidiary_loan_summary.sql` — Rekap Antar Anak Perusahaan (kunci pemberi + penerima + mata uang; tanpa hapus)
    - `supabase/migrations/20261204000001_bank_noncash_agreement.sql` — Fasilitas Non-Cash (SKBDN/LC, bank garansi, Fx Line; aktif bila centang Borrowing dan BOC lengkap; tanpa hapus)
+   - `supabase/migrations/20261205000001_draft_edit_discard.sql` — draf bank cash dan non-cash bisa diubah atau dibuang; bank cash yang sudah dikonfirmasi terkunci di database
    - `supabase/seed.sql` — user demo, master, rate historis, kertas kerja 234004, data demo lain (termasuk dua fasilitas bank cash)
 
    Urutan menjalankan di SQL Editor: semua migrasi menurut nomor file, lalu `seed.sql`. Setelah `reset-public-schema.sql` jalankan juga `fix-grants.sql`. `diagnose-app-user.sql` hanya untuk diagnosa login; query 6 harus menjawab `true, 1, 8, true` (tabel bank cash ada, kolom `period_start` ada, 8 trigger bank cash, tabel amandemen ada) dan query 7 menunjukkan bank cash event, tutup bulan, dan amandemen hanya `INSERT, SELECT`, sedangkan rekap antar anak dan fasilitas non-cash `INSERT, SELECT, UPDATE`.

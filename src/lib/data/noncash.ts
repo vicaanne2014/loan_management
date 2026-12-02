@@ -14,6 +14,7 @@ export type AgreementRow = {
   boc_approval_ok: boolean;
   status: string;
   notes?: string | null;
+  updated_at?: string | null;
   bank?: { name: string } | null;
 };
 

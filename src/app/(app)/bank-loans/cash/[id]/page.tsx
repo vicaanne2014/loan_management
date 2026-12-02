@@ -8,7 +8,7 @@ import {
   Badge, Card, CardBody, CardHead, cx, Field, FieldGrid, inputCls, Label, LinkButton, Notice, PageHeader, StatusBadge, TableWrap,
 } from "@/components/ui";
 import { ActionDialog, SubmitButton } from "@/components/ui/client";
-import { confirmCashFacility, recordCashEvent, reverseCashEvent } from "../actions";
+import { confirmCashFacility, discardCashDraft, recordCashEvent, reverseCashEvent } from "../actions";
 import { loadDetail } from "../store";
 
 export const metadata: Metadata = { title: "Detail Bank Loan Tunai" };
@@ -61,6 +61,13 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
         title={<>{d.agreementNumber} <span className="font-normal text-ink-2">— {d.bank}</span></>} meta={<StatusBadge status={d.status} />}
         actions={
           <>
+            {can && d.status === "DRAFT" && (
+              <>
+                <LinkButton href={`/bank-loans/cash/${id}/edit`} variant="outline"><Pencil size={16} /> Ubah</LinkButton>
+                <ActionDialog trigger={<>Buang draf</>} triggerVariant="outline" variant="danger" title="Buang draf ini?" action={discardCashDraft} hidden={{ id }} confirmLabel="Buang draf"
+                  description="Draf dibatalkan dan tidak tampil lagi di daftar maupun laporan. Nomor perjanjiannya bisa dipakai lagi. Tindakan ini tidak bisa diurungkan." />
+              </>
+            )}
             {hasPerm(s, "facility.write") && d.canAmend && <LinkButton href={`/bank-loans/cash/${id}/amend`} variant="outline"><Pencil size={16} /> Amandemen</LinkButton>}
             <LinkButton href={`/bank-loans/cash/${id}/fee`} variant="outline"><Percent size={16} /> Commitment fee</LinkButton>
           </>
@@ -74,6 +81,7 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
             {can && (
               <form action={confirmCashFacility} className="mt-3 flex flex-wrap items-center gap-4 text-[14px]">
                 <input type="hidden" name="id" value={id} />
+                <input type="hidden" name="seen" value={(d.row as { updated_at?: string | null }).updated_at ?? ""} />
                 <label className="flex items-center gap-2"><input type="checkbox" name="borrowing_ok" /> Borrowing Approval</label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="boc_ok" /> BOC Approval</label>
                 <SubmitButton size="sm">Konfirmasi</SubmitButton>

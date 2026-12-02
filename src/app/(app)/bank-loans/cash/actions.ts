@@ -7,7 +7,7 @@ import { db } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/session";
 import { act, errMsg, str, type FormState } from "@/lib/action";
 import { today } from "@/lib/today";
-import { parseEventInput, parseFacilityInput, type EventType } from "@/lib/bank-cash-input";
+import { parseEventInput, parseFacilityInput, type EventType, type FacilityInput } from "@/lib/bank-cash-input";
 import type { BankEvent } from "@/lib/calc/bank";
 import { closeMonth, loadFacilityRow, writeAmendment, writeEvent } from "./store";
 
@@ -22,30 +22,43 @@ function seenOf(fd: FormData): number {
   return Number(seen);
 }
 
+const CHANGED_DRAFT = "Draf ini diubah atau diproses pengguna lain sejak form dibuka. Muat ulang halaman, periksa, lalu isi lagi.";
+
+const facilityColumns = (input: FacilityInput) => ({
+  bank_id: input.bankId, agreement_number: input.agreementNumber, currency_code: input.currency, facility_type: input.facilityType,
+  plafond_amount: input.plafond, start_date: input.start, end_date: input.end, margin_1m: input.margins["1M"] ?? null,
+  margin_3m: input.margins["3M"] ?? null, margin_6m: input.margins["6M"] ?? null, arrangement_fee: input.arrangementFee,
+  fee_basis: input.feeBasis, fee_tiers: input.feeTiers, fee_payment_days: input.feePaymentDays,
+  borrowing_approval_ok: input.borrowingOk, boc_approval_ok: input.bocOk, status: input.approved ? "ACTIVE" : "DRAFT", notes: input.notes,
+});
+
+async function assertBank(bankId: string) {
+  const bank = await db().from("bank").select("id").eq("id", bankId).eq("is_deleted", false).maybeSingle();
+  if (bank.error) throw new Error(bank.error.message);
+  if (!bank.data) throw new Error("Bank tidak ditemukan. Pilih bank dari daftar.");
+}
+
+const writeDraft = (id: string, updatedAt: string | null | undefined, patch: Record<string, unknown>) => {
+  const update = db().from("bank_cash_facility").update(patch).eq("id", id).eq("status", "DRAFT");
+  return (updatedAt ? update.eq("updated_at", updatedAt) : update.is("updated_at", null)).select("id");
+};
+
+const saveError = (message: string, agreement: string) =>
+  /duplicate|unique/i.test(message) ? `Nomor perjanjian ${agreement} sudah dipakai.` : message;
+
 export async function createCashFacility(_prev: FormState, fd: FormData): Promise<FormState> {
   const s = await requirePermission("facility.write");
   let id: string;
   try {
     const input = parseFacilityInput(fields(fd));
-    const bank = await db().from("bank").select("id").eq("id", input.bankId).eq("is_deleted", false).maybeSingle();
-    if (bank.error) throw new Error(bank.error.message);
-    if (!bank.data) throw new Error("Bank tidak ditemukan. Pilih bank dari daftar.");
+    await assertBank(input.bankId);
 
     const res = await db()
       .from("bank_cash_facility")
-      .insert({
-        bank_id: input.bankId, agreement_number: input.agreementNumber, currency_code: input.currency, facility_type: input.facilityType,
-        plafond_amount: input.plafond, start_date: input.start, end_date: input.end, margin_1m: input.margins["1M"] ?? null,
-        margin_3m: input.margins["3M"] ?? null, margin_6m: input.margins["6M"] ?? null, arrangement_fee: input.arrangementFee,
-        fee_basis: input.feeBasis, fee_tiers: input.feeTiers, fee_payment_days: input.feePaymentDays,
-        borrowing_approval_ok: input.borrowingOk, boc_approval_ok: input.bocOk, status: input.approved ? "ACTIVE" : "DRAFT",
-        notes: input.notes, created_by: s.user.id,
-      })
+      .insert({ ...facilityColumns(input), created_by: s.user.id })
       .select("id")
       .single();
-    if (res.error) {
-      throw new Error(/duplicate|unique/i.test(res.error.message) ? `Nomor perjanjian ${input.agreementNumber} sudah dipakai.` : res.error.message);
-    }
+    if (res.error) throw new Error(saveError(res.error.message, input.agreementNumber));
     id = (res.data as { id: string }).id;
   } catch (e) {
     return { error: errMsg(e) };
@@ -61,13 +74,12 @@ export async function confirmCashFacility(fd: FormData) {
     const row = await loadFacilityRow(id);
     if (!row) throw new Error("Fasilitas tidak ditemukan.");
     if (row.status !== "DRAFT") throw new Error(`Fasilitas berstatus ${row.status}, bukan DRAFT.`);
+    if (str(fd, "seen") !== ((row as { updated_at?: string | null }).updated_at ?? "")) throw new Error(CHANGED_DRAFT);
     const missing = [str(fd, "borrowing_ok") === "on" ? "" : "Borrowing Approval", str(fd, "boc_ok") === "on" ? "" : "BOC Approval"].filter(Boolean);
     if (missing.length) throw new Error(`Fasilitas hanya bisa dikonfirmasi bila Borrowing Approval dan BOC Approval sudah dicentang. Belum dicentang: ${missing.join(", ")}.`);
-    const res = await db()
-      .from("bank_cash_facility")
-      .update({ status: "ACTIVE", borrowing_approval_ok: true, boc_approval_ok: true, updated_at: new Date().toISOString(), updated_by: s.user.id })
-      .eq("id", id);
+    const res = await writeDraft(id, (row as { updated_at?: string | null }).updated_at, { status: "ACTIVE", borrowing_approval_ok: true, boc_approval_ok: true, updated_at: new Date().toISOString(), updated_by: s.user.id });
     if (res.error) throw new Error(res.error.message);
+    if (!res.data?.length) throw new Error(CHANGED_DRAFT);
     return "Fasilitas dikonfirmasi dan aktif.";
   });
 }
@@ -115,4 +127,46 @@ export async function amendCashFacility(_prev: FormState, fd: FormData): Promise
   }
   revalidatePath("/", "layout");
   redirect(`${backTo(id)}?ok=${encodeURIComponent("Amandemen dicatat. Syarat baru berlaku mulai tanggal berlakunya, transaksi lama tidak dihitung ulang.")}`);
+}
+
+async function draftOf(id: string) {
+  const row = await loadFacilityRow(id);
+  if (!row) throw new Error("Fasilitas tidak ditemukan.");
+  if (row.status !== "DRAFT") throw new Error(`Fasilitas berstatus ${row.status}, hanya draf yang bisa diubah atau dibuang.`);
+  return row as typeof row & { updated_at?: string | null };
+}
+
+export async function updateCashDraft(_prev: FormState, fd: FormData): Promise<FormState> {
+  const s = await requirePermission("facility.write");
+  const id = str(fd, "id");
+  try {
+    const row = await draftOf(id);
+    if (str(fd, "seen") !== (row.updated_at ?? "")) throw new Error(CHANGED_DRAFT);
+    const input = parseFacilityInput(fields(fd));
+    await assertBank(input.bankId);
+    const res = await writeDraft(id, row.updated_at, { ...facilityColumns(input), updated_at: new Date().toISOString(), updated_by: s.user.id });
+    if (res.error) throw new Error(saveError(res.error.message, input.agreementNumber));
+    if (!res.data?.length) throw new Error(CHANGED_DRAFT);
+  } catch (e) {
+    return { error: errMsg(e) };
+  }
+  revalidatePath("/", "layout");
+  redirect(`${backTo(id)}?ok=${encodeURIComponent("Draf disimpan.")}`);
+}
+
+export async function discardCashDraft(fd: FormData) {
+  const s = await requirePermission("facility.write");
+  const id = str(fd, "id");
+  await act("/bank-loans/cash", async () => {
+    await draftOf(id);
+    const res = await db()
+      .from("bank_cash_facility")
+      .update({ status: "CANCELLED", is_deleted: true, updated_at: new Date().toISOString(), updated_by: s.user.id })
+      .eq("id", id)
+      .eq("status", "DRAFT")
+      .select("id");
+    if (res.error) throw new Error(res.error.message);
+    if (!res.data?.length) throw new Error(CHANGED_DRAFT);
+    return "Draf dibuang. Nomor perjanjiannya bisa dipakai lagi.";
+  });
 }

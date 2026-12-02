@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { pageGuard, hasPerm } from "@/lib/session";
 import { today } from "@/lib/today";
 import { date, money } from "@/lib/format";
-import { Badge, Card, CardBody, CardHead, Field, FieldGrid, Notice, PageHeader, StatusBadge } from "@/components/ui";
+import { Badge, Card, CardBody, CardHead, Field, FieldGrid, LinkButton, Notice, PageHeader, StatusBadge } from "@/components/ui";
 import { ActionDialog, SubmitButton } from "@/components/ui/client";
 import { agreementView } from "@/lib/data/noncash";
 import { NONCASH_TYPE_LABEL, type NonCashType } from "@/lib/noncash-input";
-import { closeNonCashAgreement, confirmNonCashAgreement } from "../actions";
+import { closeNonCashAgreement, confirmNonCashAgreement, discardNonCashDraft } from "../actions";
 import { loadAgreement } from "../store";
 
 export const metadata: Metadata = { title: "Detail Fasilitas Non-Cash" };
@@ -25,6 +25,13 @@ export default async function NonCashAgreementDetail({ params }: { params: Promi
         crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Fasilitas Non-Cash", href: "/bank-loans/noncash-agreements" }, { label: v.agreementNumber }]}
         back="/bank-loans/noncash-agreements" title={<>{v.agreementNumber} <span className="font-normal text-ink-2">— {v.bank}</span></>} meta={<StatusBadge status={v.status} />}
       />
+      {can && v.status === "DRAFT" && (
+        <div className="mb-5 flex justify-end gap-2">
+          <LinkButton href={`/bank-loans/noncash-agreements/${id}/edit`} variant="outline">Ubah</LinkButton>
+          <ActionDialog trigger={<>Buang draf</>} triggerVariant="outline" variant="danger" title="Buang draf ini?" action={discardNonCashDraft} hidden={{ id }} confirmLabel="Buang draf"
+            description="Draf dibatalkan dan tidak tampil lagi di daftar maupun laporan. Nomor perjanjiannya bisa dipakai lagi. Tindakan ini tidak bisa diurungkan." />
+        </div>
+      )}
       {v.status === "DRAFT" && (
         <div className="mb-5">
           <Notice tone="yellow" title="Fasilitas masih DRAFT">
@@ -32,6 +39,7 @@ export default async function NonCashAgreementDetail({ params }: { params: Promi
             {can && (
               <form action={confirmNonCashAgreement} className="mt-3 flex flex-wrap items-center gap-4 text-[14px]">
                 <input type="hidden" name="id" value={id} />
+                <input type="hidden" name="seen" value={row.updated_at ?? ""} />
                 <label className="flex items-center gap-2"><input type="checkbox" name="borrowing_ok" /> Borrowing Approval</label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="boc_ok" /> BOC Approval</label>
                 <SubmitButton size="sm">Konfirmasi</SubmitButton>

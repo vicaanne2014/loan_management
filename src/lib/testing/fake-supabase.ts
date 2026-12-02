@@ -11,6 +11,7 @@ export function createFakeDb(seed: Record<string, Row[]> = {}) {
     bank_cash_event: ["facility_id", "seq"], bank_cash_fee_month: ["facility_id", "month_end"], bank_cash_amendment: ["facility_id", "amendment_no"],
     subsidiary_loan_summary: ["lender_key", "borrower_key", "currency_code"], bank_noncash_agreement: ["agreement_number"],
   };
+  const liveOnly = new Set(["bank_cash_facility", "bank_noncash_agreement"]);
   const faults: { table: string; op: string; message: string }[] = [];
   const notNull: Record<string, Record<string, unknown>> = { facility_approval: { policy_ack: false } };
   let serial = 0;
@@ -39,7 +40,7 @@ export function createFakeDb(seed: Record<string, Row[]> = {}) {
       if (op === "insert") {
         const keys = unique[table];
         for (const p of payload) {
-          if (keys && rowsOf(table).some((r) => keys.every((k) => r[k] === p[k]))) {
+          if (keys && rowsOf(table).some((r) => !(liveOnly.has(table) && r.is_deleted) && keys.every((k) => r[k] === p[k]))) {
             return { data: null, error: { message: `duplicate key ux_${table}` } };
           }
         }
@@ -54,7 +55,12 @@ export function createFakeDb(seed: Record<string, Row[]> = {}) {
         rowsOf(table).push(...out);
       } else {
         out = rowsOf(table).filter((r) => filters.every((f) => f(r)));
-        if (op === "update") out.forEach((r) => Object.assign(r, patch));
+        if (op === "update") {
+          const keys = liveOnly.has(table) ? unique[table] : undefined;
+          const clash = keys && out.some((r) => rowsOf(table).some((o) => o !== r && !o.is_deleted && keys.every((k) => o[k] === ({ ...r, ...patch })[k])));
+          if (clash && !patch.is_deleted) return { data: null, error: { message: `duplicate key ux_${table}` } };
+          out.forEach((r) => Object.assign(r, patch));
+        }
         if (op === "delete") tables[table] = rowsOf(table).filter((r) => !out.includes(r));
       }
       for (const o of [...orders].reverse()) {
