@@ -1,28 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
-  AlertTriangle, Banknote, CalendarClock, CheckCircle2, ClipboardList, Gauge, Hourglass, Landmark, PieChart, Scale, Truck, Wallet,
+  AlertTriangle, Banknote, CalendarClock, CheckCircle2, Gauge, Hourglass, Landmark, PieChart, Scale, Truck, Wallet,
 } from "lucide-react";
 import { requireSession } from "@/lib/session";
 import type { Role } from "@/lib/rbac";
 import { ROLE_LABEL } from "@/lib/rbac";
-import { dashboardData, systemHealth } from "@/lib/data/dashboard";
-import { tasksFor } from "@/lib/data/tasks";
-import { compact, date, dateTime, money } from "@/lib/format";
+import { dashboardData } from "@/lib/data/dashboard";
+import { compact, date, money } from "@/lib/format";
 import { Badge, Card, CardBody, CardHead, cx, Notice, PageHeader, StatCard } from "@/components/ui";
 import { WibClock } from "@/components/ui/client";
 import { OutstandingByParty } from "@/components/charts";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-type W = "W1" | "W2" | "W3" | "W4" | "W5" | "W6" | "W7" | "W8" | "W9" | "S1" | "S2";
+type W = "W1" | "W2" | "W3" | "W4" | "W5" | "W6" | "W7" | "W8" | "W9";
 // Widget × Role — spesifikasi §1.3
 const SEES: Record<Role, W[]> = {
-  TREASURY_ADMIN: ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "S1"],
-  TREASURY_MANAGER: ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "S1"],
-  PIC_INVOICE: ["W1", "W4", "W5", "W8", "S1"],
-  AUDITOR: ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "S2"],
-  SYSTEM_ADMIN: ["W1", "S1", "S2"],
+  TREASURY_ADMIN: ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8"],
+  TREASURY_MANAGER: ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9"],
+  PIC_INVOICE: ["W1", "W4", "W5", "W8"],
+  AUDITOR: ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9"],
+  SYSTEM_ADMIN: ["W1"],
 };
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ ccy?: string; denied?: string }> }) {
@@ -30,11 +29,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const ccy = sp.ccy === "IDR" ? "IDR" : "USD";
   const sees = new Set(SEES[s.role]);
-  const [d, tasks, health] = await Promise.all([
-    dashboardData(ccy),
-    sees.has("S1") ? tasksFor(s.role) : Promise.resolve([]),
-    sees.has("S2") ? systemHealth() : Promise.resolve(null),
-  ]);
+  const d = await dashboardData(ccy);
 
   return (
     <>
@@ -75,29 +70,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           )}
         </div>
       </Card>
-
-      {sees.has("S1") && tasks.length > 0 && (
-        <Card className="mb-5">
-          <div id="tugas" />
-          <CardHead title="Tugas Saya" sub={`Pekerjaan yang menunggu Anda sebagai ${s.roleLabel}`} right={<ClipboardList className="text-pama-blue" size={22} />} />
-          <CardBody>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {tasks.map((t) => (
-                <Link key={t.label} href={t.href} className={cx(
-                  "flex items-center justify-between gap-3 rounded-xl border px-4 py-3.5 transition-colors hover:bg-canvas",
-                  t.count > 0 ? "border-line-strong" : "border-line opacity-70",
-                )}>
-                  <span className="text-[14px] text-ink-2">{t.label}</span>
-                  <span className={cx("num text-[24px] font-semibold",
-                    t.count === 0 ? "text-muted" : t.tone === "red" ? "text-pama-red" : t.tone === "yellow" ? "text-pama-yellow-600" : t.tone === "purple" ? "text-pama-purple" : "text-pama-blue")}>
-                    {t.count}
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </CardBody>
-        </Card>
-      )}
 
       <div className="grid gap-5 xl:grid-cols-5">
         {sees.has("W3") && (
@@ -217,30 +189,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </Card>
         )}
 
-        {health && (
-          <Card>
-            <CardHead title="Kesehatan Sistem" sub="Status koneksi integrasi terakhir" />
-            <CardBody>
-              <ul className="space-y-2 text-[13.5px]">
-                {health.systems.map((x) => (
-                  <li key={x.system} className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2">
-                      <span className={cx("size-2.5 rounded-full", x.success ? "bg-pama-green" : "bg-pama-red")} />
-                      {x.system}
-                    </span>
-                    <span className="text-[12px] text-muted">{dateTime(x.created_at)}</span>
-                  </li>
-                ))}
-              </ul>
-              {health.failedJobs.length > 0 && (
-                <div className="mt-4 rounded-lg bg-pama-red-50 px-3 py-2 text-[12.5px] text-pama-red">
-                  {health.failedJobs.length} job gagal — terakhir {health.failedJobs[0].job_name}: {health.failedJobs[0].message}
-                </div>
-              )}
-              <Link href="/admin/integrations" className="mt-4 inline-block text-[13.5px] font-medium text-pama-blue">Monitoring integrasi →</Link>
-            </CardBody>
-          </Card>
-        )}
       </div>
     </>
   );

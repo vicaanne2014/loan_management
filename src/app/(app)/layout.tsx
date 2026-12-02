@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bell, Bookmark, ChevronDown, History, LogOut, Repeat } from "lucide-react";
+import { Bookmark, ChevronDown, History, LogOut, Repeat } from "lucide-react";
 import { requireSession } from "@/lib/session";
 import { menuFor } from "@/lib/rbac";
-import { tasksFor } from "@/lib/data/tasks";
 import { PamaFixLogo } from "@/components/brand";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Flash } from "@/components/ui/client";
@@ -11,8 +10,6 @@ import { signOut, switchRole } from "../auth-actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireSession();
-  const tasks = await tasksFor(s.role);
-  const pending = tasks.reduce((a, t) => a + t.count, 0);
   const initial = s.user.full_name.charAt(0).toUpperCase();
 
   return (
@@ -27,14 +24,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex items-center gap-2 sm:gap-5">
           <Link href="/admin/audit-log" className="hidden rounded-full p-2 text-ink hover:bg-canvas sm:block" title="Riwayat aktivitas">
             <History size={24} strokeWidth={1.6} />
-          </Link>
-          <Link href="/dashboard#tugas" className="relative rounded-full p-2 text-ink hover:bg-canvas" title="Tugas saya">
-            <Bell size={24} strokeWidth={1.6} />
-            {pending > 0 && (
-              <span className="absolute right-0.5 top-0.5 grid min-w-[18px] place-items-center rounded-full bg-pama-red px-1 text-[10.5px] font-semibold text-white">
-                {pending > 99 ? "99+" : pending}
-              </span>
-            )}
           </Link>
           <Link href="/reports" className="hidden rounded-full p-2 text-ink hover:bg-canvas sm:block" title="Laporan">
             <Bookmark size={24} strokeWidth={1.6} />

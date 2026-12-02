@@ -58,7 +58,7 @@ Seluruh akun meniru user hasil sinkronisasi PamaFix. Password semua akun: **`Pam
 | Dewi Lestari | dewi.lead@pama-demo.id | Treasury Admin **+** Manager | Modal *Select Role* & pemisahan tugas per record |
 | Sari Puspitasari | sari.invoice@pama-demo.id | PIC Invoice | Approve / Revise / Reject tagihan bunga, kirim ke OTC |
 | Andi Pratama | andi.auditor@pama-demo.id | Auditor | Baca semua, laporan, jejak audit |
-| Admin Sistem LMS | admin.lms@pama-demo.id | System Admin **+** Auditor | Sync user PamaFix, job terjadwal, monitoring integrasi |
+| Admin Sistem LMS | admin.lms@pama-demo.id | System Admin **+** Auditor | Sync user PamaFix |
 
 **Skenario cepat (±10 menit):**
 1. Login **Rina** → Fasilitas → *Sync NOI PamaFix* → 2 drawdown masuk sebagai **DRAFT** → buka → **Verifikasi**.
@@ -73,14 +73,14 @@ Seluruh akun meniru user hasil sinkronisasi PamaFix. Password semua akun: **`Pam
 
 | Menu | Isi | Approval |
 |---|---|---|
-| Dashboard | 9 widget + *Tugas Saya* + *Kesehatan Sistem*, **disaring per role** | — |
+| Dashboard | 9 widget, **disaring per role** | — |
 | Master Data | Related Party (milik SAP: **tanpa Tambah/Hapus**), Reference Rate (NULL ≠ 0), Konfigurasi (berlaku prospektif) | — |
 | Intercompany Loan | Ringkasan, Fasilitas (wizard gate Borrowing → BoC → Detail), Kertas Kerja, Tranche, Amandemen, Di luar PAMA | **Posting transaksi** — Treasury Manager |
 | Bank Loan (Cash) / Leasing | Agreement/kontrak + jadwal + realisasi (**ASUMSI** — requirement belum final) | — |
 | Bank Loan Non-Cash *(baru)* | Bank garansi & LC — **murni monitoring**: nilai jaminan + jatuh tempo, tanpa pencairan dana (**ASUMSI**, lihat OQ-27) | **Tidak ada** |
 | Monitoring | Jatuh tempo & overdue (termasuk instrumen non-cash), **Antrean Tagihan Bunga**, Log Pengingat R1–R8 | **Tagihan bunga** — PIC Invoice |
 | Laporan | 14 laporan berkolom tetap (RPT-11 Penalty dicoret, **RPT-15 Bank Loan Non-Cash baru**) — Excel & PDF | — |
-| Administrasi | User & Role (**baca-saja**, sync PamaFix), Jejak Audit, Monitoring Integrasi, Job | — |
+| Administrasi | User & Role (**baca-saja**, sync PamaFix), Jejak Audit | — |
 
 Hanya ada **dua titik approval**. Gate Borrowing/BoC pada fasilitas adalah *gerbang kelengkapan* (ceklis + lampiran + log), bukan workflow.
 

@@ -101,11 +101,3 @@ export async function dashboardData(ccy: string) {
     net: outstanding.minus(bankOut).minus(leaseOut).toFixed(4),
   };
 }
-
-export async function systemHealth() {
-  const { data: logs } = await db().from("integration_log").select("system, success, created_at, error").order("created_at", { ascending: false }).limit(200);
-  const latest = new Map<string, { system: string; success: boolean; created_at: string; error: string | null }>();
-  for (const l of logs ?? []) if (!latest.has(l.system)) latest.set(l.system, l);
-  const { data: jobs } = await db().from("job_run").select("job_name, status, started_at, message").order("started_at", { ascending: false }).limit(50);
-  return { systems: [...latest.values()], failedJobs: (jobs ?? []).filter((j) => j.status === "FAILED").slice(0, 5) };
-}

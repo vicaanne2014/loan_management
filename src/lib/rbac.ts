@@ -150,14 +150,11 @@ export const MENU: MenuGroup[] = [
     ],
   },
   { key: "reports", label: "Laporan", icon: "FileBarChart", href: "/reports", perm: "facility.read" },
-  { key: "contracts", label: "Kontrak & Integrasi", icon: "Plug", href: "/integration-contracts", perm: "facility.read" },
   {
     key: "admin", label: "Administrasi", icon: "ShieldCheck",
     items: [
       { label: "User & Role", href: "/admin/users", perm: "audit.read", roles: ["TREASURY_ADMIN", "TREASURY_MANAGER", "AUDITOR", "SYSTEM_ADMIN"] },
       { label: "Jejak Audit", href: "/admin/audit-log", perm: "audit.read" },
-      { label: "Monitoring Integrasi", href: "/admin/integrations", perm: "audit.read", roles: ["TREASURY_ADMIN", "TREASURY_MANAGER", "AUDITOR", "SYSTEM_ADMIN"] },
-      { label: "Job Terjadwal", href: "/admin/jobs", perm: "audit.read", roles: ["AUDITOR", "SYSTEM_ADMIN"] },
     ],
   },
 ];
