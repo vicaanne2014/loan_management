@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import {
-  accruedFee, feeSchedule, replayBank, type BankEvent, type BankFacility, type BankTenor, type FeeBasis, type FeeSetup,
+  accruedFee, feeSchedule, replayBank, termsAt, type BankEvent, type BankFacility, type BankTenor, type FacilityVersion, type FeeBasis, type FeeSetup,
 } from "@/lib/calc/bank";
 
 export type FacilityRow = {
@@ -19,6 +19,23 @@ export type FacilityRow = {
   fee_payment_days: string[] | null;
   status: string;
   bank?: { name: string } | null;
+  amendments?: AmendmentRow[];
+};
+
+export type AmendmentRow = {
+  id: string;
+  facility_id?: string;
+  amendment_no: number;
+  effective_from: string;
+  amendment_types: string[];
+  new_plafond: string | number | null;
+  new_end_date: string | null;
+  new_margin_1m: string | number | null;
+  new_margin_3m: string | number | null;
+  new_margin_6m: string | number | null;
+  borrowing_approval_ok: boolean;
+  boc_approval_ok: boolean;
+  notes?: string | null;
 };
 
 export type EventRow = {
@@ -45,6 +62,25 @@ export type FeeMonthRow = {
 
 const norm = (v: string | number | null | undefined): string | null => (v === null || v === undefined || v === "" ? null : new Decimal(v).toFixed());
 
+export function versionsFromRows(rows: AmendmentRow[] | undefined): FacilityVersion[] {
+  return [...(rows ?? [])]
+    .sort((a, b) => a.amendment_no - b.amendment_no)
+    .map((a) => {
+      const margins: FacilityVersion["margins"] = {};
+      const byTenor: [BankTenor, AmendmentRow["new_margin_1m"]][] = [["1M", a.new_margin_1m], ["3M", a.new_margin_3m], ["6M", a.new_margin_6m]];
+      for (const [tenor, value] of byTenor) {
+        const margin = norm(value);
+        if (margin !== null) margins[tenor] = margin;
+      }
+      const version: FacilityVersion = { from: a.effective_from };
+      const plafond = norm(a.new_plafond);
+      if (plafond !== null) version.plafond = plafond;
+      if (a.new_end_date) version.end = a.new_end_date;
+      if (Object.keys(margins).length) version.margins = margins;
+      return version;
+    });
+}
+
 export function facilityFromRow(row: FacilityRow): { facility: BankFacility; setup: FeeSetup } {
   const margins: BankFacility["margins"] = {};
   const byTenor: [BankTenor, FacilityRow["margin_1m"]][] = [["1M", row.margin_1m], ["3M", row.margin_3m], ["6M", row.margin_6m]];
@@ -55,6 +91,7 @@ export function facilityFromRow(row: FacilityRow): { facility: BankFacility; set
   return {
     facility: {
       plafond: String(row.plafond_amount), facilityType: row.facility_type as BankFacility["facilityType"], start: row.start_date, end: row.end_date, margins,
+      ...(row.amendments?.length ? { versions: versionsFromRows(row.amendments) } : {}),
     },
     setup: { basis: (row.fee_basis ?? null) as FeeBasis | null, tiers: row.fee_tiers ?? {}, paymentDays: row.fee_payment_days ?? [] },
   };
@@ -88,7 +125,8 @@ const lastSeqOf = (rows: EventRow[]) => rows.reduce((max, r) => Math.max(max, r.
 export function summarizeFacility(row: FacilityRow, eventRows: EventRow[], asOf: string) {
   const { facility } = facilityFromRow(row);
   const view = replayBank(facility, eventsFromRows(eventRows), asOf);
-  const plafond = new Decimal(facility.plafond);
+  const terms = termsAt(facility, asOf);
+  const plafond = new Decimal(terms.plafond);
   return {
     id: row.id,
     agreementNumber: row.agreement_number,
@@ -97,14 +135,44 @@ export function summarizeFacility(row: FacilityRow, eventRows: EventRow[], asOf:
     facilityType: row.facility_type,
     status: row.status,
     start: row.start_date,
-    end: row.end_date,
-    ended: asOf > row.end_date,
-    plafond: facility.plafond,
+    ended: asOf > terms.end,
+    end: terms.end,
+    plafond: terms.plafond,
     outstanding: view.outstanding,
     undrawn: view.undrawn,
     utilizationPct: plafond.minus(view.undrawn).div(plafond).times(100).toFixed(2),
-    margins: facility.margins,
+    margins: terms.margins,
   };
+}
+
+export type VersionChange = { field: "PLAFOND" | "END_DATE" | "MARGIN_1M" | "MARGIN_3M" | "MARGIN_6M"; from: string | null; to: string };
+
+export function versionHistory(row: FacilityRow) {
+  const { facility } = facilityFromRow(row);
+  const sorted = [...(row.amendments ?? [])].sort((a, b) => a.amendment_no - b.amendment_no);
+  const versions = versionsFromRows(sorted);
+  let plafond = facility.plafond;
+  let end = facility.end;
+  const margins: Partial<Record<BankTenor, string>> = { ...facility.margins };
+  return sorted.map((a, i) => {
+    const v = versions[i];
+    const changes: VersionChange[] = [];
+    if (v.plafond !== undefined) {
+      changes.push({ field: "PLAFOND", from: plafond, to: v.plafond });
+      plafond = v.plafond;
+    }
+    if (v.end !== undefined) {
+      changes.push({ field: "END_DATE", from: end, to: v.end });
+      end = v.end;
+    }
+    for (const tenor of ["1M", "3M", "6M"] as BankTenor[]) {
+      const next = v.margins?.[tenor];
+      if (next === undefined) continue;
+      changes.push({ field: `MARGIN_${tenor}` as VersionChange["field"], from: margins[tenor] ?? null, to: next });
+      margins[tenor] = next;
+    }
+    return { no: a.amendment_no, effectiveFrom: a.effective_from, types: a.amendment_types, changes, borrowingOk: a.borrowing_approval_ok, bocOk: a.boc_approval_ok, notes: a.notes ?? null };
+  });
 }
 
 export function detailOf(row: FacilityRow, eventRows: EventRow[], asOf: string, closedThrough: string | null) {
@@ -115,7 +183,11 @@ export function detailOf(row: FacilityRow, eventRows: EventRow[], asOf: string, 
   return {
     ...summarizeFacility(row, eventRows, asOf),
     canRecord,
+    canAmend: canRecord,
     lastSeq: lastSeqOf(eventRows),
+    lastAmendmentNo: (row.amendments ?? []).reduce((max, a) => Math.max(max, a.amendment_no), 0),
+    versions: versionHistory(row),
+    baseTerms: { plafond: String(row.plafond_amount), end: row.end_date, margins: facilityFromRow(row).facility.margins },
     closedThrough,
     replay: replayBank(facility, events, asOf),
     events: [...eventRows]
@@ -150,7 +222,8 @@ export function feeSheet(row: FacilityRow, eventRows: EventRow[], monthEnd: stri
   const segments = feeSchedule(facility, setup, events, monthEnd).filter((s) => s.start >= accrued.from);
   const warnings: string[] = [];
   if (monthEnd < facility.start) warnings.push(`Bulan ${monthEnd} sebelum fasilitas mulai (${facility.start}).`);
-  if (monthEnd > facility.end) warnings.push(`Bulan ${monthEnd} sesudah fasilitas berakhir (${facility.end}). Perhitungan berhenti di tanggal akhir.`);
+  const endInForce = termsAt(facility, monthEnd).end;
+  if (monthEnd > endInForce) warnings.push(`Bulan ${monthEnd} sesudah fasilitas berakhir (${endInForce}). Perhitungan berhenti di tanggal akhir.`);
   return { monthEnd, from: accrued.from, basis: setup.basis, accrued, segments, warnings, closed };
 }
 

@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import type { BankEvent, BankTenor, FeeBasis, FeeTier } from "@/lib/calc/bank";
+import type { BankEvent, BankTenor, FacilityVersion, FeeBasis, FeeTier } from "@/lib/calc/bank";
 
 type Raw = Record<string, string | undefined>;
 
@@ -187,4 +187,66 @@ export function parseEventInput(type: EventType, raw: Raw): EventDraft {
     default:
       throw new Error("Jenis transaksi tidak dikenal.");
   }
+}
+
+export type AmendmentType = "PLAFOND" | "END_DATE" | "MARGIN";
+export type AmendmentInput = {
+  facilityId: string;
+  seen: number;
+  version: FacilityVersion;
+  types: AmendmentType[];
+  borrowingOk: boolean;
+  bocOk: boolean;
+  notes: string | null;
+};
+export type TermsInForce = { plafond: string; end: string; margins: Partial<Record<BankTenor, string>> };
+
+export function parseAmendmentInput(raw: Raw, termsAt: (date: string) => TermsInForce): AmendmentInput {
+  const facilityId = text(raw, "facility_id");
+  if (!facilityId) throw new Error("Fasilitas tidak dikenal.");
+  const seenText = text(raw, "seen");
+  if (!/^\d{1,9}$/.test(seenText)) throw new Error("Formulir tidak lengkap. Muat ulang halaman.");
+  const from = realDate("berlaku", text(raw, "effective_from"));
+  const terms = termsAt(from);
+
+  const version: FacilityVersion = { from };
+  const types: AmendmentType[] = [];
+
+  const plafondText = text(raw, "plafond_amount");
+  if (plafondText) {
+    const plafond = positive("Plafon baru", plafondText);
+    if (!new Decimal(plafond).eq(terms.plafond)) {
+      version.plafond = plafond;
+      types.push("PLAFOND");
+    }
+  }
+  const endText = text(raw, "end_date");
+  if (endText) {
+    const end = realDate("akhir baru", endText);
+    if (end !== terms.end) {
+      version.end = end;
+      types.push("END_DATE");
+    }
+  }
+  const margins: Partial<Record<BankTenor, string>> = {};
+  for (const tenor of TENORS) {
+    const value = text(raw, `margin_${tenor.toLowerCase()}_pct`);
+    if (!value) continue;
+    const margin = percentToDecimal(`Margin ${tenor}`, value);
+    if (new Decimal(margin).lte(0)) throw new Error(`Margin ${tenor} harus lebih dari nol.`);
+    const current = terms.margins[tenor];
+    if (current === undefined || !new Decimal(margin).eq(current)) margins[tenor] = margin;
+  }
+  if (Object.keys(margins).length) {
+    version.margins = margins;
+    types.push("MARGIN");
+  }
+  if (!types.length) throw new Error("Tidak ada yang berubah dari syarat yang berlaku pada tanggal itu. Ubah plafon, tanggal akhir, atau margin.");
+
+  const borrowingOk = isOn(raw, "borrowing_ok");
+  const bocOk = isOn(raw, "boc_ok");
+  if ((types.includes("PLAFOND") || types.includes("END_DATE")) && !(borrowingOk && bocOk)) {
+    throw new Error("Perubahan plafon atau tanggal akhir butuh centang Borrowing Approval dan BOC Approval.");
+  }
+  return { facilityId, seen: Number(seenText), version, types, borrowingOk, bocOk, notes: text(raw, "notes") || null };
 }

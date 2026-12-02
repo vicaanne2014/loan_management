@@ -30,4 +30,8 @@ begin
     execute 'grant select, insert, update on bank_cash_facility to service_role';
     execute 'grant select, insert on bank_cash_event, bank_cash_fee_month to service_role';
   end if;
+  if to_regclass('public.bank_cash_amendment') is not null and exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'revoke all on bank_cash_amendment from service_role';
+    execute 'grant select, insert on bank_cash_amendment to service_role';
+  end if;
 end $$;

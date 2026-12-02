@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { replayBank } from "@/lib/calc/bank";
+import { replayBank, termsAt } from "@/lib/calc/bank";
 import { daysBetween } from "@/lib/calc/engine";
 import { eventsFromRows, facilityFromRow, summarizeFacility, type EventRow, type FacilityRow } from "@/lib/data/bank-cash";
 
@@ -61,9 +61,10 @@ export function bankDueItems(inputs: CashInput[], asOf: string): BankDueItem[] {
         });
       }
     }
-    if (asOf <= row.end_date || new Decimal(view.outstanding).gt(0)) {
+    const endNow = termsAt(facility, asOf).end;
+    if (asOf <= endNow || new Decimal(view.outstanding).gt(0)) {
       items.push({
-        ...common, key: `${row.id}:FACILITY_END`, kind: "FACILITY_END", drawdownId: null, due: row.end_date, days: daysBetween(asOf, row.end_date),
+        ...common, key: `${row.id}:FACILITY_END`, kind: "FACILITY_END", drawdownId: null, due: endNow, days: daysBetween(asOf, endNow),
         principal: view.outstanding, interest: null, amount: view.outstanding, waitingRate: false,
       });
     }
@@ -72,11 +73,11 @@ export function bankDueItems(inputs: CashInput[], asOf: string): BankDueItem[] {
 }
 
 export function bankSummary(inputs: CashInput[], asOf: string, currency: string) {
-  const live = inputs.filter(
-    ({ row, events }) =>
-      row.status === "ACTIVE" && row.currency_code === currency &&
-      (asOf <= row.end_date || new Decimal(summarizeFacility(row, events, asOf).outstanding).gt(0)),
-  );
+  const live = inputs.filter(({ row, events }) => {
+    if (row.status !== "ACTIVE" || row.currency_code !== currency) return false;
+    const s = summarizeFacility(row, events, asOf);
+    return asOf <= s.end || new Decimal(s.outstanding).gt(0);
+  });
   let outstanding = zero();
   let undrawn = zero();
   for (const { row, events } of live) {

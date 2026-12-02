@@ -1,12 +1,14 @@
-import { replayBank, type BankEvent } from "@/lib/calc/bank";
+import { checkAmendment, replayBank, termsAt, type BankEvent } from "@/lib/calc/bank";
 import { addDays } from "@/lib/calc/engine";
 import { db, must } from "@/lib/supabase/server";
-import { EVENT_COLS, FACILITY_COLS, FEE_COLS } from "@/lib/data/bank-cash-load";
+import { attachAmendments, EVENT_COLS, FACILITY_COLS, FEE_COLS } from "@/lib/data/bank-cash-load";
+import { parseAmendmentInput } from "@/lib/bank-cash-input";
 import {
   detailOf, eventsFromRows, facilityFromRow, feeSheet, snapshotRow, summarizeFacility, type EventRow, type FacilityRow, type FeeMonthRow,
 } from "@/lib/data/bank-cash";
 
 const CHANGED = "Data fasilitas berubah sejak form dibuka (transaksi lain baru dicatat). Muat ulang halaman, periksa, lalu isi lagi.";
+const AMENDMENT_CHANGED = "Amandemen lain baru dicatat untuk fasilitas ini. Muat ulang halaman, periksa syarat yang berlaku, lalu isi lagi.";
 const isConflict = (message: string) => /duplicate|unique/i.test(message);
 
 export async function loadFacilityRow(id: string): Promise<FacilityRow | null> {
@@ -15,7 +17,8 @@ export async function loadFacilityRow(id: string): Promise<FacilityRow | null> {
     if (/invalid input syntax for type uuid/i.test(res.error.message)) return null;
     throw new Error(res.error.message);
   }
-  return res.data as unknown as FacilityRow | null;
+  const row = res.data as unknown as FacilityRow | null;
+  return row ? (await attachAmendments([row]))[0] : null;
 }
 
 const loadEventRows = async (id: string) =>
@@ -27,7 +30,7 @@ const loadFeeMonths = async (id: string) =>
 const closedThroughOf = (months: { month_end: string }[]) => months.reduce<string | null>((max, m) => (max === null || m.month_end > max ? m.month_end : max), null);
 
 export async function listFacilities(asOf: string) {
-  const facilities = (must(await db().from("bank_cash_facility").select(FACILITY_COLS).eq("is_deleted", false).order("agreement_number"), "fasilitas bank") ?? []) as unknown as FacilityRow[];
+  const facilities = await attachAmendments((must(await db().from("bank_cash_facility").select(FACILITY_COLS).eq("is_deleted", false).order("agreement_number"), "fasilitas bank") ?? []) as unknown as FacilityRow[]);
   if (!facilities.length) return [];
   const events = await Promise.all(facilities.map((f) => loadEventRows(f.id)));
   return facilities.map((f, i) => summarizeFacility(f, events[i], asOf));
@@ -123,4 +126,40 @@ export async function closeMonth(input: { facilityId: string; monthEnd: string; 
 
   const res = await db().from("bank_cash_fee_month").insert(snapshotRow(row, sheet, input.userId));
   if (res.error) throw new Error(isConflict(res.error.message) ? `Bulan ${input.monthEnd} sudah ditutup.` : res.error.message);
+}
+
+export async function writeAmendment(input: { facilityId: string; raw: Record<string, string | undefined>; userId: string }) {
+  const row = await loadFacilityRow(input.facilityId);
+  if (!row) throw new Error("Fasilitas tidak ditemukan.");
+  if (row.status !== "ACTIVE") throw new Error(`Fasilitas berstatus ${row.status}. Hanya fasilitas aktif yang dapat diamandemen.`);
+
+  const { facility } = facilityFromRow(row);
+  const parsed = parseAmendmentInput({ ...input.raw, facility_id: input.facilityId }, (date) => termsAt(facility, date));
+  const lastNo = (row.amendments ?? []).reduce((max, a) => Math.max(max, a.amendment_no), 0);
+  if (parsed.seen !== lastNo) throw new Error(AMENDMENT_CHANGED);
+
+  const closedThrough = closedThroughOf(await loadFeeMonths(input.facilityId));
+  if (closedThrough !== null && parsed.version.from <= closedThrough) {
+    throw new Error(`Bulan sampai ${closedThrough} sudah ditutup. Tanggal berlaku harus sesudah ${closedThrough}.`);
+  }
+
+  checkAmendment(facility, eventsFromRows(await loadEventRows(input.facilityId)), parsed.version);
+
+  const v = parsed.version;
+  const res = await db().from("bank_cash_amendment").insert({
+    facility_id: input.facilityId,
+    amendment_no: lastNo + 1,
+    effective_from: v.from,
+    amendment_types: parsed.types,
+    new_plafond: v.plafond ?? null,
+    new_end_date: v.end ?? null,
+    new_margin_1m: v.margins?.["1M"] ?? null,
+    new_margin_3m: v.margins?.["3M"] ?? null,
+    new_margin_6m: v.margins?.["6M"] ?? null,
+    borrowing_approval_ok: parsed.borrowingOk,
+    boc_approval_ok: parsed.bocOk,
+    notes: parsed.notes,
+    created_by: input.userId,
+  });
+  if (res.error) throw new Error(isConflict(res.error.message) ? AMENDMENT_CHANGED : res.error.message);
 }

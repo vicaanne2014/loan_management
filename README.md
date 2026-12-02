@@ -17,7 +17,12 @@ Dibangun dengan **Next.js 16 + Supabase**, tampilan mengikuti PamaFix (login →
    - `supabase/migrations/20260924000001_schema.sql` — tabel, view posisi, trigger audit, fungsi posting/reversal, RLS
    - `supabase/migrations/20260924000002_storage.sql` — bucket privat `documents` untuk lampiran
    - `supabase/migrations/20260925000001_noncash_bank_loan.sql` — tabel Bank Loan Non-Cash (bank garansi/LC, OQ-27)
-   - `supabase/seed.sql` — user demo, master, rate historis, kertas kerja 234004, data demo lain
+   - `supabase/migrations/20261201000001_bank_cash_loan.sql` — Bank Loan Tunai: fasilitas, transaksi (append-only), tutup bulan commitment fee
+   - `supabase/migrations/20261201000002_bank_cash_interest_payment.sql` — pembayaran bunga periode rollover dan pembalik
+   - `supabase/migrations/20261202000001_bank_cash_amendment.sql` — amandemen fasilitas bank cash (plafon, tanggal akhir, margin; append-only)
+   - `supabase/seed.sql` — user demo, master, rate historis, kertas kerja 234004, data demo lain (termasuk dua fasilitas bank cash)
+
+   Urutan menjalankan di SQL Editor: semua migrasi menurut nomor file, lalu `seed.sql`. Setelah `reset-public-schema.sql` jalankan juga `fix-grants.sql`. `diagnose-app-user.sql` hanya untuk diagnosa login; query 6 harus menjawab `true, 1, 8, true` (tabel bank cash ada, kolom `period_start` ada, 8 trigger bank cash, tabel amandemen ada) dan query 7 menunjukkan bank cash event, tutup bulan, dan amandemen hanya `INSERT, SELECT`.
 
    Atau dengan Supabase CLI: `supabase link --project-ref <ref>` lalu `supabase db reset --linked` (menjalankan migrasi + seed).
 

@@ -5,12 +5,19 @@ export type BankTenor = "1M" | "3M" | "6M";
 export type FeeBasis = "UTILIZATION" | "UNDRAWN";
 export type FeeTier = { minRatio: string; rate: string };
 export type FeeSetup = { basis: FeeBasis | null; tiers: Partial<Record<FeeBasis, FeeTier[]>>; paymentDays: string[] };
+export type FacilityVersion = {
+  from: string;
+  plafond?: string;
+  end?: string;
+  margins?: Partial<Record<BankTenor, string>>;
+};
 export type BankFacility = {
   plafond: string;
   facilityType: "REVOLVING" | "TERM_LOAN";
   start: string;
   end: string;
   margins: Partial<Record<BankTenor, string>>;
+  versions?: FacilityVersion[];
 };
 export type BankEvent =
   | { type: "DRAWDOWN"; id: string; date: string; amount: string; tenor: BankTenor; benchmarkRate?: string | null; eventId?: string }
@@ -38,6 +45,45 @@ function checkedRate(rate: string): string {
     throw new Error(`Rate acuan "${rate}" tidak valid. Isi dalam desimal antara 0 dan ${MAX_BENCHMARK_RATE}, mis. 0.0225 untuk 2,25%.`);
   }
   return rate;
+}
+
+const TENORS: BankTenor[] = ["1M", "3M", "6M"];
+
+function checkedVersions(facility: BankFacility): FacilityVersion[] {
+  const versions = [...(facility.versions ?? [])].sort((a, b) => a.from.localeCompare(b.from));
+  let endSoFar = facility.end;
+  versions.forEach((v, i) => {
+    if (i > 0 && versions[i - 1].from === v.from) throw new Error(`Dua versi fasilitas berlaku pada tanggal yang sama (${v.from}).`);
+    if (v.from < facility.start) throw new Error(`Tanggal berlaku ${v.from} sebelum fasilitas mulai (${facility.start}).`);
+    const margins = Object.entries(v.margins ?? {}).filter(([, m]) => hasValue(m));
+    if (v.plafond === undefined && v.end === undefined && !margins.length) throw new Error(`Versi ${v.from} tidak mengubah apa pun.`);
+    if (v.plafond !== undefined && !(PLAIN_NUMBER.test(v.plafond) && new Decimal(v.plafond).gt(0))) {
+      throw new Error(`Plafon baru "${v.plafond}" pada ${v.from} harus angka lebih dari 0.`);
+    }
+    if (v.end !== undefined && v.end <= facility.start) throw new Error(`Tanggal akhir baru ${v.end} harus sesudah mulai fasilitas (${facility.start}).`);
+    if (v.end !== undefined && v.end < v.from) throw new Error(`Tanggal akhir baru ${v.end} sebelum tanggal berlaku ${v.from}.`);
+    if (v.from > endSoFar) throw new Error(`Tanggal berlaku ${v.from} sesudah akhir fasilitas yang berlaku (${endSoFar}).`);
+    if (v.end !== undefined) endSoFar = v.end;
+    for (const [tenor, m] of margins) {
+      if (!TENORS.includes(tenor as BankTenor) || !PLAIN_NUMBER.test(m!) || !new Decimal(m!).gt(0) || new Decimal(m!).gt(MAX_BENCHMARK_RATE)) {
+        throw new Error(`Margin ${tenor} baru "${m}" pada ${v.from} harus angka lebih dari 0 dan paling banyak ${MAX_BENCHMARK_RATE}.`);
+      }
+    }
+  });
+  return versions;
+}
+
+export function termsAt(facility: BankFacility, date: string) {
+  let plafond = facility.plafond;
+  let end = facility.end;
+  let margins: BankFacility["margins"] = { ...facility.margins };
+  for (const v of checkedVersions(facility)) {
+    if (v.from > date) break;
+    if (v.plafond !== undefined) plafond = v.plafond;
+    if (v.end !== undefined) end = v.end;
+    for (const [tenor, m] of Object.entries(v.margins ?? {})) if (hasValue(m)) margins = { ...margins, [tenor]: m };
+  }
+  return { plafond, end, margins };
 }
 
 function marginOf(margins: BankFacility["margins"], tenor: BankTenor): string {
@@ -144,12 +190,13 @@ function applyDated(facility: BankFacility, drawdowns: Drawdown[], event: DatedE
   if (event.type === "DRAWDOWN") {
     const amount = new Decimal(event.amount || 0);
     if (!amount.gt(0)) throw new Error("Nilai drawdown harus lebih dari 0.");
-    if (event.date < facility.start || event.date > facility.end) {
-      throw new Error(`Tanggal drawdown ${event.date} di luar periode fasilitas (${facility.start} sampai ${facility.end}).`);
+    const terms = termsAt(facility, event.date);
+    if (event.date < facility.start || event.date > terms.end) {
+      throw new Error(`Tanggal drawdown ${event.date} di luar periode fasilitas (${facility.start} sampai ${terms.end}).`);
     }
     if (drawdowns.some((d) => d.id === event.id)) throw new Error(`Drawdown ${event.id} sudah tercatat.`);
-    marginOf(facility.margins, event.tenor);
-    const undrawn = new Decimal(facility.plafond).minus(usedAmount(facility, drawdowns));
+    marginOf(terms.margins, event.tenor);
+    const undrawn = new Decimal(terms.plafond).minus(usedAmount(facility, drawdowns));
     if (amount.gt(undrawn)) {
       throw new Error(`Drawdown ${money(amount)} pada ${event.date} melebihi undrawn ${money(undrawn)}.`);
     }
@@ -197,7 +244,7 @@ function applyInterestPayment(facility: BankFacility, drawdowns: Drawdown[], eve
     throw new Error("Bunga periode berjalan dibayar bersama pokok. Bayar bunga saja hanya untuk periode yang sudah di-rollover.");
   }
   const { interest } = bankInterest({
-    principal: drawdown.principal.toString(), benchmarkRate: period.benchmarkRate, margins: facility.margins,
+    principal: drawdown.principal.toString(), benchmarkRate: period.benchmarkRate, margins: termsAt(facility, period.start).margins,
     tenor: drawdown.tenor, start: period.start, end: period.end,
   });
   if (interest === null) throw new Error(`Periode ${period.start} masih menunggu rate, bunganya belum bisa dibayar.`);
@@ -209,6 +256,7 @@ function applyInterestPayment(facility: BankFacility, drawdowns: Drawdown[], eve
 }
 
 function ledgerOf(facility: BankFacility, events: RecordedEvent[]): Drawdown[] {
+  const versions = checkedVersions(facility);
   const drawdowns: Drawdown[] = [];
   events
     .filter((e): e is DatedEvent => e.type in SAME_DAY_ORDER)
@@ -222,6 +270,11 @@ function ledgerOf(facility: BankFacility, events: RecordedEvent[]): Drawdown[] {
 
   const unpriced = drawdowns.find((d) => d.repaidOn && d.periods[d.periods.length - 1].benchmarkRate === null);
   if (unpriced) throw new Error(`Drawdown ${unpriced.id} tidak bisa dilunasi: periode berjalan masih menunggu rate.`);
+  for (const v of versions) {
+    if (v.plafond === undefined) continue;
+    const used = usedAmount(facility, drawdowns, v.from);
+    if (used.gt(v.plafond)) throw new Error(`Plafon baru ${money(new Decimal(v.plafond))} pada ${v.from} di bawah outstanding ${money(used)}.`);
+  }
   return drawdowns;
 }
 
@@ -327,7 +380,8 @@ function viewAt(drawdowns: Drawdown[], asOf: string): Drawdown[] {
 
 function warningsOf(facility: BankFacility, drawdown: Drawdown, period: Period): string[] {
   const warnings: string[] = [];
-  if (period.end > facility.end) warnings.push(`Periode berakhir ${period.end}, melewati akhir fasilitas ${facility.end}.`);
+  const endInForce = termsAt(facility, period.end).end;
+  if (period.end > endInForce) warnings.push(`Periode berakhir ${period.end}, melewati akhir fasilitas ${endInForce}.`);
   const isLast = period === drawdown.periods[drawdown.periods.length - 1];
   if (isLast && drawdown.repaidOn && drawdown.repaidOn > period.end) {
     const late = daysBetween(period.end, drawdown.repaidOn);
@@ -338,7 +392,7 @@ function warningsOf(facility: BankFacility, drawdown: Drawdown, period: Period):
 
 function periodView(facility: BankFacility, drawdown: Drawdown, period: Period, asOf: string) {
   const amounts = bankInterest({
-    principal: drawdown.principal.toString(), benchmarkRate: period.benchmarkRate, margins: facility.margins,
+    principal: drawdown.principal.toString(), benchmarkRate: period.benchmarkRate, margins: termsAt(facility, period.start).margins,
     tenor: drawdown.tenor, start: period.start, end: period.end,
   });
   const rolledOver = period !== drawdown.periods[drawdown.periods.length - 1];
@@ -369,7 +423,7 @@ export function replayBank(facility: BankFacility, events: BankEvent[], asOf: st
   const owed = views.flatMap((d) => d.periods.filter((p) => p.owes));
   return {
     outstanding: money(outstanding),
-    undrawn: money(new Decimal(facility.plafond).minus(usedAmount(facility, drawdowns))),
+    undrawn: money(new Decimal(termsAt(facility, asOf).plafond).minus(usedAmount(facility, drawdowns))),
     interestOwed: money(owed.reduce((sum, p) => sum.plus(p.interestOwed ?? 0), new Decimal(0))),
     interestOwedIncomplete: owed.some((p) => p.interestOwed === null),
     drawdowns: views,
@@ -402,19 +456,21 @@ function paymentDates(paymentDays: string[], from: string, to: string): string[]
 
 function rawSchedule(facility: BankFacility, setup: FeeSetup, events: BankEvent[], until: string) {
   const drawdowns = buildLedger(facility, events);
-  const stop = until < facility.end ? until : facility.end;
+  const endInForce = termsAt(facility, until).end;
+  const stop = until < endInForce ? until : endInForce;
   if (stop <= facility.start) return [];
   const boundaries = [
     ...drawdowns.flatMap((d) => (d.repaidOn ? [d.date, d.repaidOn] : [d.date])),
+    ...checkedVersions(facility).map((v) => v.from),
     ...monthEnds(facility.start, stop),
     ...paymentDates(setup.paymentDays, facility.start, stop),
   ].filter((d) => d > facility.start && d < stop);
   const points = [facility.start, ...[...new Set(boundaries)].sort(), stop];
-  const plafond = new Decimal(facility.plafond);
 
   return points.slice(0, -1).map((start, i) => {
     const end = points[i + 1];
     const days = daysBetween(start, end);
+    const plafond = new Decimal(termsAt(facility, start).plafond);
     const undrawn = plafond.minus(usedAmount(facility, drawdowns, start));
     return { start, end, days, undrawn, fees: rawFees(setup, plafond, undrawn, days) };
   });
@@ -450,4 +506,16 @@ export function accruedFee(facility: BankFacility, setup: FeeSetup, events: Bank
     byUtilization: total("UTILIZATION"),
     official: setup.basis ? total(setup.basis) : null,
   };
+}
+
+export function checkAmendment(facility: BankFacility, events: BankEvent[], version: FacilityVersion) {
+  const latest = [...(facility.versions ?? [])].sort((a, b) => a.from.localeCompare(b.from)).at(-1);
+  if (latest && version.from <= latest.from) throw new Error(`Tanggal berlaku ${version.from} harus sesudah versi sebelumnya (${latest.from}).`);
+  const amended: BankFacility = { ...facility, versions: [...(facility.versions ?? []), version] };
+  const ledger = buildLedger(amended, events);
+  if (version.end === undefined) return;
+  for (const d of ledger.filter((x) => x.date <= version.from && (!x.repaidOn || x.repaidOn > version.from))) {
+    const late = d.periods.find((p) => p.end > version.end!);
+    if (late) throw new Error(`Tanggal akhir baru ${version.end} sebelum akhir periode drawdown ${d.id} (${late.end}). Lunasi atau sesuaikan dulu.`);
+  }
 }

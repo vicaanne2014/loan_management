@@ -61,6 +61,15 @@ describe("AC-1 ringkasan bank di Dashboard", () => {
     expect(bankSummary([input("late", [drawn, repaid], { end_date: "2026-05-31" })], asOf, "IDR").count).toBe(0);
   });
 
+  it("fasilitas yang akhirnya diperpanjang amandemen tetap dihitung dan memakai tanggal akhir yang berlaku", () => {
+    const extended: CashInput = {
+      row: { ...facility("ext", { end_date: "2026-06-30" }), amendments: [{ id: "a1", amendment_no: 1, effective_from: "2026-05-01", amendment_types: ["END_DATE"], new_plafond: null, new_end_date: "2028-12-31", new_margin_1m: null, new_margin_3m: null, new_margin_6m: null, borrowing_approval_ok: true, boc_approval_ok: true }] },
+      events: [],
+    };
+    expect(bankSummary([extended], "2026-09-01", "IDR")).toMatchObject({ count: 1, undrawn: "1000000000.0000" });
+    expect(bankDueItems([extended], "2026-09-01").find((i) => i.kind === "FACILITY_END")).toMatchObject({ due: "2028-12-31", days: 852 });
+  });
+
   it("fasilitas tanpa drawdown tidak merusak ringkasan", () => {
     expect(bankSummary([input("f1", [])], asOf, "IDR")).toMatchObject({ count: 1, outstanding: "0.0000", undrawn: "1000000000.0000", waitingRate: 0, next: null });
   });

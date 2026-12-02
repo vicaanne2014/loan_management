@@ -8,7 +8,7 @@ export function createFakeDb(seed: Record<string, Row[]> = {}) {
   const files = new Set<string>();
   const unique: Record<string, string[]> = {
     facility_amendment: ["facility_id", "amendment_no"], bank_loan: ["agreement_number"], bank_cash_facility: ["agreement_number"],
-    bank_cash_event: ["facility_id", "seq"], bank_cash_fee_month: ["facility_id", "month_end"],
+    bank_cash_event: ["facility_id", "seq"], bank_cash_fee_month: ["facility_id", "month_end"], bank_cash_amendment: ["facility_id", "amendment_no"],
   };
   const faults: { table: string; op: string; message: string }[] = [];
   const notNull: Record<string, Record<string, unknown>> = { facility_approval: { policy_ack: false } };

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Percent, Undo2 } from "lucide-react";
+import { Pencil, Percent, Undo2 } from "lucide-react";
 import { pageGuard, hasPerm } from "@/lib/session";
 import { today } from "@/lib/today";
 import { date, money, pct } from "@/lib/format";
@@ -20,6 +20,13 @@ const PERIOD_STATUS: Record<string, [string, "blue" | "yellow" | "gray" | "green
   WAITING_RATE: ["Menunggu rate", "yellow"], ACTIVE: ["Berjalan", "blue"], MATURED: ["Jatuh tempo", "yellow"], PAID: ["Lunas", "green"],
 };
 const money4 = (v: string | null) => (v === null ? "—" : money(v));
+const FIELD_LABEL: Record<string, string> = { PLAFOND: "Plafon", END_DATE: "Tanggal akhir", MARGIN_1M: "Margin 1M", MARGIN_3M: "Margin 3M", MARGIN_6M: "Margin 6M" };
+const showChange = (field: string, v: string | null) => {
+  if (v === null) return "—";
+  if (field === "PLAFOND") return money(v);
+  if (field === "END_DATE") return date(v);
+  return pct(v, 4);
+};
 
 function Drawdowns({ name, choices }: { name: string; choices: { id: string; label: string }[] }) {
   return (
@@ -52,7 +59,12 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
       <PageHeader
         crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Tunai", href: "/bank-loans/cash" }, { label: d.agreementNumber }]} back="/bank-loans/cash"
         title={<>{d.agreementNumber} <span className="font-normal text-ink-2">— {d.bank}</span></>} meta={<StatusBadge status={d.status} />}
-        actions={<LinkButton href={`/bank-loans/cash/${id}/fee`} variant="outline"><Percent size={16} /> Commitment fee</LinkButton>}
+        actions={
+          <>
+            {hasPerm(s, "facility.write") && d.canAmend && <LinkButton href={`/bank-loans/cash/${id}/amend`} variant="outline"><Pencil size={16} /> Amandemen</LinkButton>}
+            <LinkButton href={`/bank-loans/cash/${id}/fee`} variant="outline"><Percent size={16} /> Commitment fee</LinkButton>
+          </>
+        }
       />
       {d.ended && <div className="mb-5"><Notice tone="yellow">Periode fasilitas berakhir {date(d.end)}. Transaksi tetap bisa dicatat, tetapi periksa perpanjangan fasilitas.</Notice></div>}
       {d.status === "DRAFT" && (
@@ -83,6 +95,31 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
             <Field label="Margin">{Object.entries(d.margins).map(([t, m]) => `${t} ${pct(m, 4)}`).join(" · ")}</Field>
             <Field label="Bunga terhutang">{d.replay.interestOwedIncomplete ? <Badge tone="yellow">Belum lengkap, ada periode menunggu rate</Badge> : <b>{money(d.replay.interestOwed)}</b>}</Field>
           </FieldGrid>
+        </CardBody>
+      </Card>
+
+      <Card className="mt-5">
+        <CardHead title="Versi fasilitas" sub="Syarat berlaku sejak tanggal berlakunya. Transaksi lama tidak dihitung ulang." />
+        <CardBody>
+          <TableWrap>
+            <table className="tbl">
+              <thead><tr><th>Versi</th><th>Berlaku</th><th>Perubahan</th><th>Persetujuan</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>0 (awal)</td><td>{date(d.start)}</td>
+                  <td className="text-[13px]">Plafon {money(d.baseTerms.plafond)} · akhir {date(d.baseTerms.end)} · margin {Object.entries(d.baseTerms.margins).map(([t, m]) => `${t} ${pct(m, 4)}`).join(" · ")}</td>
+                  <td>—</td>
+                </tr>
+                {d.versions.map((v) => (
+                  <tr key={v.no}>
+                    <td>{v.no}</td><td>{date(v.effectiveFrom)}</td>
+                    <td className="text-[13px]">{v.changes.map((c) => <div key={c.field}>{FIELD_LABEL[c.field]}: {showChange(c.field, c.from)} → <b>{showChange(c.field, c.to)}</b></div>)}{v.notes && <div className="text-muted">{v.notes}</div>}</td>
+                    <td>{v.borrowingOk && v.bocOk ? <Badge tone="green">Borrowing + BOC</Badge> : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
         </CardBody>
       </Card>
 

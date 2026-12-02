@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/supabase/server";
-import type { EventRow, FacilityRow } from "@/lib/data/bank-cash";
+import type { AmendmentRow, EventRow, FacilityRow } from "@/lib/data/bank-cash";
 import type { CashInput, FeeMonthJoined } from "@/lib/data/bank-cash-overview";
 
 export const FACILITY_COLS =
@@ -25,10 +25,23 @@ async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ dat
 
 const chunks = <T>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / CHUNK) }, (_, i) => xs.slice(i * CHUNK, (i + 1) * CHUNK));
 
+const AMENDMENT_COLS = "*, new_plafond::text, new_margin_1m::text, new_margin_3m::text, new_margin_6m::text";
+
+export async function attachAmendments<T extends FacilityRow>(facilities: T[]): Promise<T[]> {
+  if (!facilities.length) return facilities;
+  const rows: (AmendmentRow & { facility_id: string })[] = [];
+  for (const ids of chunks(facilities.map((f) => f.id))) {
+    rows.push(...(await pageAll<AmendmentRow & { facility_id: string }>(
+      (from, to) => db().from("bank_cash_amendment").select(AMENDMENT_COLS).in("facility_id", ids).order("facility_id").order("amendment_no").range(from, to), "amandemen bank",
+    )));
+  }
+  return facilities.map((f) => ({ ...f, amendments: rows.filter((a) => a.facility_id === f.id) }));
+}
+
 export async function loadCashInputs(): Promise<CashInput[]> {
-  const facilities = await pageAll<FacilityRow>(
+  const facilities = await attachAmendments(await pageAll<FacilityRow>(
     (from, to) => db().from("bank_cash_facility").select(FACILITY_COLS).eq("is_deleted", false).order("agreement_number").order("id").range(from, to), "fasilitas bank",
-  );
+  ));
   if (!facilities.length) return [];
   const events: (EventRow & { facility_id: string })[] = [];
   for (const ids of chunks(facilities.map((f) => f.id))) {

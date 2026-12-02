@@ -9,7 +9,7 @@ import { act, errMsg, str, type FormState } from "@/lib/action";
 import { today } from "@/lib/today";
 import { parseEventInput, parseFacilityInput, type EventType } from "@/lib/bank-cash-input";
 import type { BankEvent } from "@/lib/calc/bank";
-import { closeMonth, loadFacilityRow, writeEvent } from "./store";
+import { closeMonth, loadFacilityRow, writeAmendment, writeEvent } from "./store";
 
 const fields = (fd: FormData): Record<string, string> =>
   Object.fromEntries([...fd.entries()].filter((e): e is [string, string] => typeof e[1] === "string"));
@@ -103,4 +103,16 @@ export async function closeFeeMonth(fd: FormData) {
     await closeMonth({ facilityId, monthEnd, userId: s.user.id, asOf: today() });
     return `Bulan ${monthEnd} ditutup. Angka tersimpan sebagai snapshot dan tidak bisa diubah.`;
   });
+}
+
+export async function amendCashFacility(_prev: FormState, fd: FormData): Promise<FormState> {
+  const s = await requirePermission("facility.write");
+  const id = str(fd, "facility_id");
+  try {
+    await writeAmendment({ facilityId: id, raw: fields(fd), userId: s.user.id });
+  } catch (e) {
+    return { error: errMsg(e) };
+  }
+  revalidatePath("/", "layout");
+  redirect(`${backTo(id)}?ok=${encodeURIComponent("Amandemen dicatat. Syarat baru berlaku mulai tanggal berlakunya, transaksi lama tidak dihitung ulang.")}`);
 }
