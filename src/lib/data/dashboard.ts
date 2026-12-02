@@ -4,6 +4,8 @@ import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, TRANCHE_COLS, type Facility, type Tranche } from "@/lib/data/cols";
 import { today } from "@/lib/today";
 import { addDays, daysBetween } from "@/lib/calc/engine";
+import { loadCashInputs } from "@/lib/data/bank-cash-load";
+import { bankSummary } from "@/lib/data/bank-cash-overview";
 
 const D = (v: unknown) => new Decimal((v as string) ?? 0);
 
@@ -14,10 +16,10 @@ export type DueItem = {
 
 export async function dashboardData(ccy: string) {
   const t = today();
-  const [facRes, trRes, bankRes, leaseRes, queueRes, periodRes] = await Promise.all([
+  const [facRes, trRes, cashInputs, leaseRes, queueRes, periodRes] = await Promise.all([
     db().from("v_facility_position").select(FACILITY_COLS).neq("status", "CANCELLED"),
     db().from("v_tranche_position").select(TRANCHE_COLS),
-    db().from("bank_loan").select("id, agreement_number, currency_code, limit_amount::text, bank(name), bank_repayment_schedule(due_date, principal::text, interest::text, paid_date, paid_principal::text)").eq("is_deleted", false).eq("status", "ACTIVE"),
+    loadCashInputs(),
     db().from("leasing_contract").select("id, contract_number, currency_code, financed_amount::text, lessor(name), leasing_installment(due_date, principal::text, interest::text, paid_date)").eq("is_deleted", false).eq("status", "ACTIVE"),
     db().from("invoice_interest_queue").select("transaction_id, status").eq("is_deleted", false),
     db().from("loan_transaction").select("id, facility_id, tranche_id, disbursement_date, due_date, interest_amount::text, wht_amount::text, currency_code").eq("is_period_row", true).eq("status", "POSTED").eq("is_deleted", false).lte("disbursement_date", t).gte("due_date", addDays(t, -120)),
@@ -66,19 +68,8 @@ export async function dashboardData(ccy: string) {
   const accrued = sum(current.map((p) => D(p.interest_amount)));
   const notInvoiced = sum(current.filter((p) => !invoiced.has(p.id)).map((p) => D(p.interest_amount)));
 
-  // bank loan
-  type Sch = { due_date: string; principal: string; interest: string; paid_date: string | null; paid_principal: string | null };
-  const banks = ((bankRes.data ?? []) as unknown as { agreement_number: string; currency_code: string; limit_amount: string; bank: { name: string }; bank_repayment_schedule: Sch[] }[]).filter((b) => b.currency_code === ccy);
-  let bankOut = new Decimal(0);
-  let bankNext: { date: string; amount: string; name: string } | null = null;
-  for (const b of banks) {
-    const paid = sum(b.bank_repayment_schedule.filter((s) => s.paid_date).map((s) => D(s.paid_principal)));
-    bankOut = bankOut.plus(D(b.limit_amount).minus(paid));
-    const next = b.bank_repayment_schedule.filter((s) => !s.paid_date).sort((a, c) => a.due_date.localeCompare(c.due_date))[0];
-    if (next && (!bankNext || next.due_date < bankNext.date)) {
-      bankNext = { date: next.due_date, amount: D(next.principal).plus(D(next.interest)).toFixed(4), name: b.bank.name };
-    }
-  }
+  const bank = bankSummary(cashInputs, t, ccy);
+  const bankOut = new Decimal(bank.outstanding);
   type Inst = { due_date: string; principal: string; interest: string; paid_date: string | null };
   const leases = ((leaseRes.data ?? []) as unknown as { contract_number: string; currency_code: string; financed_amount: string; lessor: { name: string }; leasing_installment: Inst[] }[]).filter((l) => l.currency_code === ccy);
   let leaseOut = new Decimal(0);
@@ -105,7 +96,7 @@ export async function dashboardData(ccy: string) {
     upcoming: due.filter((d) => d.kind === "upcoming").slice(0, 6),
     overdue: due.filter((d) => d.kind === "overdue"),
     accrued: accrued.toFixed(4), notInvoiced: notInvoiced.toFixed(4),
-    bank: { count: banks.length, outstanding: bankOut.toFixed(4), next: bankNext },
+    bank,
     leasing: { count: leases.length, outstanding: leaseOut.toFixed(4), next: leaseNext },
     net: outstanding.minus(bankOut).minus(leaseOut).toFixed(4),
   };

@@ -60,7 +60,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
             <div className="min-w-[220px]"><Label>Related party</Label>
               <select name="party" defaultValue={sp.party} className={inputCls}><option value="">Semua</option>{(parties ?? []).map((p) => <option key={p.id} value={p.id}>{p.party_name}</option>)}</select></div>
           )}
-          {def.filters.includes("ccy") && <div><Label>Mata uang</Label><select name="ccy" defaultValue={sp.ccy} className={cx(inputCls, "w-auto")}><option value="">Semua</option><option>USD</option><option>IDR</option></select></div>}
+          {def.filters.includes("ccy") && <div><Label required={def.required?.includes("ccy")}>Mata uang</Label><select name="ccy" defaultValue={sp.ccy} className={cx(inputCls, "w-auto")}><option value="">Semua</option><option>USD</option><option>IDR</option></select></div>}
           {def.filters.includes("status") && <div><Label>Status</Label><select name="status" defaultValue={sp.status} className={cx(inputCls, "w-auto")}><option value="">Semua</option><option value="ACTIVE">Aktif</option><option value="DRAFT">Draft</option><option value="CLOSED">Ditutup</option></select></div>}
           <button className="h-10 rounded-lg bg-pama-blue px-5 text-[14px] font-medium text-white hover:bg-pama-blue-700">Jalankan</button>
         </form>

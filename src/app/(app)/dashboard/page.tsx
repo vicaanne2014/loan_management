@@ -181,13 +181,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
         {(sees.has("W6") || sees.has("W7")) && (
           <Card>
-            <CardHead title="Bank Loan & Leasing" sub="PAMA sebagai peminjam — data demo (requirement belum final)" right={<Truck className="text-pama-purple" size={22} />} />
+            <CardHead title="Bank Loan & Leasing" sub="PAMA sebagai peminjam" right={<Truck className="text-pama-purple" size={22} />} />
             <CardBody className="space-y-4">
               {sees.has("W6") && (
-                <Link href="/bank-loans" className="block rounded-lg border border-line px-4 py-3 hover:bg-canvas">
-                  <div className="flex justify-between text-[13px] text-ink-2"><span>Posisi Bank Loan · {d.bank.count} agreement</span><Badge tone="yellow">Asumsi</Badge></div>
+                <Link href="/bank-loans/cash" className="block rounded-lg border border-line px-4 py-3 hover:bg-canvas">
+                  <div className="flex justify-between text-[13px] text-ink-2"><span>Posisi Bank Loan Tunai · {d.bank.count} fasilitas</span>{d.bank.waitingRate > 0 && <Badge tone="yellow">{d.bank.waitingRate} menunggu rate</Badge>}</div>
                   <div className="num mt-1 text-[20px] font-semibold">{ccy} {compact(d.bank.outstanding)}</div>
-                  {d.bank.next && <div className="mt-1 text-[12.5px] text-muted">Angsuran terdekat {date(d.bank.next.date)} · {d.bank.next.name} · {compact(d.bank.next.amount)}</div>}
+                  <div className="mt-1 text-[12.5px] text-muted">Undrawn {compact(d.bank.undrawn)}</div>
+                  {d.bank.next && <div className="mt-1 text-[12.5px] text-muted">Jatuh tempo terdekat {date(d.bank.next.date)} · {d.bank.next.name} · {d.bank.next.amount === null ? "menunggu rate" : compact(d.bank.next.amount)}</div>}
                 </Link>
               )}
               {sees.has("W7") && (

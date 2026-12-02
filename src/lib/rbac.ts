@@ -129,7 +129,6 @@ export const MENU: MenuGroup[] = [
     key: "bank", label: "Bank Loan", icon: "Building2",
     items: [
       { label: "Bank Loan Tunai", href: "/bank-loans/cash", perm: "facility.read" },
-      { label: "Daftar Bank Loan", href: "/bank-loans", perm: "facility.read" },
       { label: "Non-Cash (Bank Garansi/LC)", href: "/bank-loans/noncash", perm: "facility.read" },
       { label: "Master Bank", href: "/bank-loans/banks", perm: "master.read" },
     ],

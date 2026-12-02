@@ -23,6 +23,8 @@ export function createFakeDb(seed: Record<string, Row[]> = {}) {
     let payload: Row[] = [];
     let patch: Row = {};
     let max: number | undefined;
+    let offset = 0;
+    let ranged = false;
     let shape: "many" | "single" | "maybe" = "many";
     let counting = false;
 
@@ -57,7 +59,8 @@ export function createFakeDb(seed: Record<string, Row[]> = {}) {
       for (const o of [...orders].reverse()) {
         out = [...out].sort((a, b) => (String(a[o.col]) < String(b[o.col]) ? -1 : String(a[o.col]) > String(b[o.col]) ? 1 : 0) * (o.asc ? 1 : -1));
       }
-      if (max !== undefined) out = out.slice(0, max);
+      out = out.slice(offset, max === undefined ? undefined : offset + max);
+      if (!ranged && max === undefined && !counting && shape === "many") out = out.slice(0, 1000);
       if (counting) return { data: null, error: null, count: out.length };
       if (shape === "many") return { data: structuredClone(out), error: null };
       if (!out.length && shape === "single") return { data: null, error: { message: "no rows" } };
@@ -99,6 +102,12 @@ export function createFakeDb(seed: Record<string, Row[]> = {}) {
         orders.push({ col, asc: o?.ascending ?? true });
         return q;
       },
+      range: (from: number, to: number) => {
+        offset = from;
+        max = to - from + 1;
+        ranged = true;
+        return q;
+      },
       limit: (n: number) => {
         max = n;
         return q;
@@ -132,7 +141,7 @@ export function createFakeDb(seed: Record<string, Row[]> = {}) {
         },
       }),
     },
-    failNext(table: string, op: "insert" | "update" | "delete", message: string) {
+    failNext(table: string, op: "select" | "insert" | "update" | "delete", message: string) {
       faults.push({ table, op, message });
     },
   };

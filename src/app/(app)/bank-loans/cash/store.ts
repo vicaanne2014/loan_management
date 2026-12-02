@@ -1,14 +1,10 @@
 import { replayBank, type BankEvent } from "@/lib/calc/bank";
 import { addDays } from "@/lib/calc/engine";
 import { db, must } from "@/lib/supabase/server";
+import { EVENT_COLS, FACILITY_COLS, FEE_COLS } from "@/lib/data/bank-cash-load";
 import {
   detailOf, eventsFromRows, facilityFromRow, feeSheet, snapshotRow, summarizeFacility, type EventRow, type FacilityRow, type FeeMonthRow,
 } from "@/lib/data/bank-cash";
-
-const FACILITY_COLS =
-  "*, plafond_amount::text, margin_1m::text, margin_3m::text, margin_6m::text, arrangement_fee::text, bank(name)";
-const EVENT_COLS = "*, amount::text, benchmark_rate::text";
-const FEE_COLS = "*, fee_undrawn::text, fee_utilization::text, official_amount::text, adjustment_amount::text";
 
 const CHANGED = "Data fasilitas berubah sejak form dibuka (transaksi lain baru dicatat). Muat ulang halaman, periksa, lalu isi lagi.";
 const isConflict = (message: string) => /duplicate|unique/i.test(message);

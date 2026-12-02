@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import ExcelJS from "exceljs";
 import { createFakeDb } from "@/lib/testing/fake-supabase";
 import { configRows, holder } from "@/lib/testing/mocks";
 import { createAmendment } from "@/app/(app)/intercompany/actions";
-import { createBankLoan } from "@/app/(app)/bank-loans/actions";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", async () => (await import("@/lib/testing/mocks")).supabaseMock);
@@ -35,26 +33,6 @@ function amendmentForm(boc: File) {
   return fd;
 }
 
-async function scheduleFile(principal: number) {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("Jadwal");
-  ws.addRow(["No", "Jatuh Tempo", "Pokok", "Bunga"]);
-  ws.addRow([1, "2027-01-01", principal, 10]);
-  return new File([new Uint8Array(await wb.xlsx.writeBuffer())], "jadwal.xlsx");
-}
-
-async function loanForm(over: { agreement?: File; principal?: number } = {}) {
-  const fd = new FormData();
-  Object.entries({
-    bank_id: "b1", agreement_number: "BL-1", currency_code: "IDR", limit_amount: "1000", interest_type: "FLOATING",
-    start_date: "2026-01-01", end_date: "2028-01-01", boc_ok: "on",
-  }).forEach(([k, v]) => fd.set(k, v));
-  fd.set("file_boc", pdf("boc.pdf"));
-  fd.set("file_agreement", over.agreement ?? pdf("agreement.pdf"));
-  fd.set("schedule_file", await scheduleFile(over.principal ?? 1000));
-  return fd;
-}
-
 function expectNoAmendment() {
   expect(rows("facility_amendment")).toHaveLength(0);
   expect(rows("facility_approval")).toHaveLength(0);
@@ -63,12 +41,6 @@ function expectNoAmendment() {
   expect(rows("loan_facility")[0]).toMatchObject({ plafond_amount: "100000000", current_amendment_no: 0 });
 }
 
-function expectNoBankLoan() {
-  expect(rows("bank_loan")).toHaveLength(0);
-  expect(rows("bank_repayment_schedule")).toHaveLength(0);
-  expect(live("attachment")).toHaveLength(0);
-  expect(holder.db!.files.size).toBe(0);
-}
 
 describe("AC-5 simpan yang gagal tidak meninggalkan data", () => {
   beforeEach(() => {
@@ -115,15 +87,6 @@ describe("AC-5 simpan yang gagal tidak meninggalkan data", () => {
     expect(live("attachment")).toHaveLength(0);
   });
 
-  it("bank loan: lampiran yang gagal dihapus saat pembatalan dilaporkan", async () => {
-    holder.db!.failNext("bank_repayment_schedule", "insert", "koneksi putus");
-    holder.db!.failNext("attachment", "delete", "hapus lampiran gagal");
-    const failed = await createBankLoan(undefined, await loanForm());
-    expect(failed?.error).toMatch(/pembatalan tidak lengkap/i);
-    expect(failed?.error).toMatch(/hapus lampiran gagal/);
-    expect(rows("bank_loan")).toHaveLength(0);
-  });
-
   it("amandemen: menolak tanggal berlaku lebih awal dari amandemen sejenis", async () => {
     holder.db!.tables.facility_amendment = [{ id: "a1", facility_id: "f1", amendment_no: 0, amendment_type: "AMOUNT", effective_from: "2027-01-01" }];
     const failed = await createAmendment(undefined, amendmentForm(pdf("boc.pdf")));
@@ -140,26 +103,4 @@ describe("AC-5 simpan yang gagal tidak meninggalkan data", () => {
     await expect(createAmendment(undefined, amendmentForm(pdf("boc.pdf")))).rejects.toThrow(/REDIRECT/);
   });
 
-  it("bank loan: total jadwal melebihi limit tidak menyimpan apa pun, dan coba ulang berhasil", async () => {
-    const failed = await createBankLoan(undefined, await loanForm({ principal: 2000 }));
-    expect(failed?.error).toMatch(/melebihi limit/);
-    expectNoBankLoan();
-
-    await expect(createBankLoan(undefined, await loanForm())).rejects.toThrow(/REDIRECT/);
-    expect(rows("bank_loan")).toHaveLength(1);
-    expect(rows("bank_repayment_schedule")).toHaveLength(1);
-  });
-
-  it("bank loan: lampiran gagal tidak menyimpan apa pun", async () => {
-    const failed = await createBankLoan(undefined, await loanForm({ agreement: brokenPdf("agreement.pdf") }));
-    expect(failed?.error).toMatch(/tidak sesuai ekstensinya/);
-    expectNoBankLoan();
-  });
-
-  it("bank loan: galat saat menyimpan jadwal membatalkan semuanya", async () => {
-    holder.db!.failNext("bank_repayment_schedule", "insert", "koneksi putus");
-    const failed = await createBankLoan(undefined, await loanForm());
-    expect(failed?.error).toMatch(/koneksi putus/);
-    expectNoBankLoan();
-  });
 });

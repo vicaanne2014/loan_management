@@ -5,6 +5,8 @@ import { FACILITY_COLS, TRANCHE_COLS, TXN_COLS, type Facility, type Tranche, typ
 import type { XCol } from "@/lib/excel";
 import { today } from "@/lib/today";
 import { daysBetween } from "@/lib/calc/engine";
+import { loadCashOverview } from "@/lib/data/bank-cash-load";
+import { feeRecapRows, summaryReportRows } from "@/lib/data/bank-cash-overview";
 import type { Role } from "@/lib/rbac";
 import { BENCHMARK_LABEL, FACILITY_TYPE_LABEL, PARTY_TYPE_LABEL, SOURCE_LABEL, TXN_TYPE_LABEL } from "@/lib/format";
 
@@ -226,31 +228,21 @@ export const REPORTS: ReportDef[] = [
     },
   },
   {
-    id: "RPT-09", name: "Bank Loan Repayment Report", desc: "Jadwal vs realisasi pembayaran bank loan.",
-    formats: ["xlsx"], audience: "Treasury", category: "Bank & Leasing", source: "asumsi", filters: ["from", "to", "ccy"],
+    id: "RPT-09", name: "Summary Bank Loan Tunai", desc: "Plafon, outstanding, undrawn, utilisasi, margin, fee bulan tertutup terakhir, dan jatuh tempo terdekat per fasilitas. Satu mata uang per laporan.",
+    formats: ["xlsx"], audience: "Treasury, Treasury Manager", category: "Bank & Leasing", source: "ok", filters: ["ccy"], required: ["ccy"],
     run: async (f) => {
-      let q = db().from("bank_repayment_schedule").select("installment_no, due_date, principal::text, interest::text, paid_date, paid_principal::text, paid_interest::text, payment_ref, bank_loan!inner(agreement_number, currency_code, bank(name))");
-      if (f.from) q = q.gte("due_date", f.from);
-      if (f.to) q = q.lte("due_date", f.to);
-      if (f.ccy) q = q.eq("bank_loan.currency_code", f.ccy);
-      const { data } = await q.order("due_date");
-      const t = today();
-      type R = { installment_no: number; due_date: string; principal: string; interest: string; paid_date: string | null; paid_principal: string | null; paid_interest: string | null; payment_ref: string | null; bank_loan: { agreement_number: string; currency_code: string; bank: { name: string } } };
+      const { inputs, months } = f.ccy ? await loadCashOverview() : { inputs: [], months: [] };
       return {
         columns: [
-          { header: "Bank", key: "bank", width: 30 }, { header: "Agreement", key: "agreement", width: 22 }, { header: "Ke-", key: "no", type: "int" }, { header: "Jatuh tempo", key: "due", type: "date" },
-          { header: "Jadwal pokok", key: "p", type: MONEY, width: 16 }, { header: "Jadwal bunga", key: "i", type: MONEY, width: 16 }, { header: "Jadwal total", key: "tot", type: MONEY, width: 16 },
-          { header: "Tanggal bayar", key: "paid", type: "date" }, { header: "Realisasi", key: "real", type: MONEY, width: 16 }, { header: "Selisih", key: "diff", type: MONEY, width: 14 },
-          { header: "Status", key: "status" }, { header: "Hari terlambat", key: "late", type: "int" },
+          { header: "Bank", key: "bank", width: 30 }, { header: "Perjanjian", key: "agreement", width: 22 }, { header: "Jenis", key: "type" }, { header: "Status", key: "status" },
+          { header: "Mata uang", key: "ccy" }, { header: "Plafon", key: "plafond", type: MONEY, width: 18 }, { header: "Outstanding", key: "outstanding", type: MONEY, width: 18 },
+          { header: "Undrawn", key: "undrawn", type: MONEY, width: 18 }, { header: "Utilisasi %", key: "util", type: "pct" }, { header: "Margin", key: "margins", width: 28 },
+          { header: "Bulan fee tertutup", key: "feeMonth", type: "date" }, { header: "Fee undrawn", key: "feeUndrawn", type: MONEY, width: 16 },
+          { header: "Fee utilisasi", key: "feeUtilization", type: MONEY, width: 16 }, { header: "Fee resmi", key: "feeOfficial", type: MONEY, width: 16 },
+          { header: "Jatuh tempo terdekat", key: "nextDue", type: "date" },
         ],
-        rows: ((data ?? []) as unknown as R[]).map((r) => {
-          const tot = D(r.principal).plus(D(r.interest));
-          const real = r.paid_date ? D(r.paid_principal).plus(D(r.paid_interest)) : null;
-          return { bank: r.bank_loan.bank.name, agreement: r.bank_loan.agreement_number, no: r.installment_no, due: r.due_date, p: r.principal, i: r.interest, tot: tot.toFixed(4),
-            paid: r.paid_date, real: real?.toFixed(4) ?? "", diff: real ? tot.minus(real).toFixed(4) : "", status: r.paid_date ? "Dibayar" : r.due_date < t ? "Terlambat" : "Belum",
-            late: !r.paid_date && r.due_date < t ? daysBetween(r.due_date, t) : 0 };
-        }),
-        totals: ["p", "i", "tot", "real"], note: "Modul Bank Loan berbasis ASUMSI — requirement belum final.",
+        rows: summaryReportRows(inputs, months, today(), f.ccy!),
+        totals: ["plafond", "outstanding", "undrawn"], note: "Angka dihitung dari mesin hitung yang sama dengan layar fasilitas. Fee resmi kosong bila dasar fee belum ditetapkan.",
       };
     },
   },
@@ -301,6 +293,22 @@ export const REPORTS: ReportDef[] = [
           days: n.status === "ACTIVE" ? daysBetween(t, n.expiry_date) : 0, status: n.status, released: n.released_date,
         })),
         totals: ["amt"], note: "Modul Bank Loan Non-Cash berbasis ASUMSI (OQ-27) — tidak ada approval maupun perhitungan bunga, murni monitoring.",
+      };
+    },
+  },
+  {
+    id: "RPT-16", name: "Rekap Accrued Commitment Fee", desc: "Snapshot akhir bulan commitment fee bank cash: fee berdasar undrawn, berdasar utilisasi, jumlah resmi, dan penyesuaian.",
+    formats: ["xlsx"], audience: "Accounting, Treasury", category: "Bank & Leasing", source: "turunan", filters: ["from", "to", "ccy"], required: ["ccy"],
+    run: async (f) => {
+      const { months } = f.ccy ? await loadCashOverview() : { months: [] };
+      return {
+        columns: [
+          { header: "Bank", key: "bank", width: 30 }, { header: "Perjanjian", key: "agreement", width: 22 }, { header: "Mata uang", key: "ccy" }, { header: "Akhir bulan", key: "month", type: "date" },
+          { header: "Fee undrawn", key: "feeUndrawn", type: MONEY, width: 16 }, { header: "Fee utilisasi", key: "feeUtilization", type: MONEY, width: 16 },
+          { header: "Jumlah resmi", key: "official", type: MONEY, width: 16 }, { header: "Penyesuaian", key: "adjustment", type: MONEY, width: 16 },
+        ],
+        rows: feeRecapRows(months, { ccy: f.ccy, from: f.from, to: f.to }),
+        totals: ["official", "adjustment"], note: "Hanya bulan yang sudah ditutup. Jumlah resmi kosong selama dasar fee belum ditetapkan Treasury.",
       };
     },
   },

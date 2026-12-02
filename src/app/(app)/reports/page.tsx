@@ -16,7 +16,7 @@ export default async function Reports() {
     <>
       <PageHeader crumbs={[{ label: "Laporan" }]} title="Laporan" />
       <div className="mb-6 grid gap-3 lg:grid-cols-2">
-        <Notice tone="blue" title="13 laporan berkolom tetap — bukan report builder">
+        <Notice tone="blue" title={`${REPORTS.length} laporan berkolom tetap — bukan report builder`}>
           Laporan keuangan harus sama bentuknya setiap periode agar dapat dibandingkan dan diaudit. Anda cukup mengisi filter, lalu mengunduh.
           Angka laporan dihitung dari record yang sama dengan dashboard & kertas kerja.
         </Notice>

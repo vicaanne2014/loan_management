@@ -7,6 +7,8 @@ import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, TRANCHE_COLS, TXN_COLS, type Facility, type Tranche, type Txn } from "@/lib/data/cols";
 import { today } from "@/lib/today";
 import { daysBetween } from "@/lib/calc/engine";
+import { loadCashInputs } from "@/lib/data/bank-cash-load";
+import { bankDueItems, type BankDueKind } from "@/lib/data/bank-cash-overview";
 import { date, money, TXN_TYPE_LABEL } from "@/lib/format";
 import { Badge, Card, cx, Empty, PageHeader, StatusBadge, TableWrap, Tabs } from "@/components/ui";
 import { FilterSelect, SearchBox, SubmitButton } from "@/components/ui/client";
@@ -16,7 +18,7 @@ export const metadata: Metadata = { title: "Jatuh Tempo & Overdue" };
 
 type Item = {
   key: string; kind: "Intercompany" | "Bank Loan" | "Leasing" | "Non-Cash"; ref: string; party: string; what: string; due: string; days: number;
-  amount: string; ccy: string; href: string; trancheId?: string; reminded?: boolean;
+  amount: string | null; ccy: string; href: string; trancheId?: string; reminded?: boolean;
 };
 
 export default async function DueDates({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -27,10 +29,10 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
 
   if (tab === "draft" || tab === "verified") return <TaskList tab={tab} sp={sp} />;
 
-  const [facs, trs, banks, leases, noncash, reminded] = await Promise.all([
+  const [facs, trs, cash, leases, noncash, reminded] = await Promise.all([
     db().from("v_facility_position").select(FACILITY_COLS),
     db().from("v_tranche_position").select(TRANCHE_COLS).eq("status", "OPEN"),
-    db().from("bank_loan").select("id, agreement_number, currency_code, bank(name), bank_repayment_schedule(installment_no, due_date, principal::text, interest::text, paid_date)").eq("is_deleted", false),
+    loadCashInputs(),
     db().from("leasing_contract").select("id, contract_number, currency_code, lessor(name), leasing_installment(installment_no, due_date, principal::text, interest::text, paid_date)").eq("is_deleted", false),
     db().from("bank_noncash_facility").select("id, instrument_number, currency_code, guarantee_amount::text, expiry_date, bank(name)").eq("is_deleted", false).eq("status", "ACTIVE"),
     db().from("reminder_log").select("entity_id, dedupe_key"),
@@ -49,11 +51,16 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
     });
   }
   type Sch = { installment_no: number; due_date: string; principal: string; interest: string; paid_date: string | null };
-  for (const b of (banks.data ?? []) as unknown as { id: string; agreement_number: string; currency_code: string; bank: { name: string }; bank_repayment_schedule: Sch[] }[]) {
-    for (const s of b.bank_repayment_schedule.filter((x) => !x.paid_date)) {
-      items.push({ key: `b${b.id}${s.installment_no}`, kind: "Bank Loan", ref: `${b.agreement_number} ke-${s.installment_no}`, party: b.bank.name,
-        what: "Angsuran bank (PAMA membayar)", due: s.due_date, days: daysBetween(t, s.due_date), amount: String(Number(s.principal) + Number(s.interest)), ccy: b.currency_code, href: `/bank-loans/${b.id}` });
-    }
+  const BANK_WHAT: Record<BankDueKind, string> = {
+    PERIOD_END: "Akhir periode bunga: pokok + bunga (PAMA membayar atau rollover)",
+    OWED_INTEREST: "Bunga periode rollover belum dibayar",
+    FACILITY_END: "Fasilitas berakhir",
+  };
+  for (const b of bankDueItems(cash, t)) {
+    items.push({
+      key: `bc${b.key}`, kind: "Bank Loan", ref: b.agreement, party: b.bank, what: b.waitingRate ? `${BANK_WHAT[b.kind]} — menunggu rate` : BANK_WHAT[b.kind],
+      due: b.due, days: b.days, amount: b.amount, ccy: b.currency, href: `/bank-loans/cash/${b.facilityId}`,
+    });
   }
   for (const l of (leases.data ?? []) as unknown as { id: string; contract_number: string; currency_code: string; lessor: { name: string }; leasing_installment: Sch[] }[]) {
     for (const s of l.leasing_installment.filter((x) => !x.paid_date)) {
@@ -106,7 +113,7 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
                     <td className="text-[13px] text-ink-2">{r.what}</td>
                     <td>{date(r.due)}</td>
                     <td className={cx("num font-medium", r.days < 0 ? "text-pama-red" : r.days <= 14 ? "text-pama-yellow-600" : "text-ink-2")}>{r.days < 0 ? `+${-r.days} hari` : `H-${r.days}`}</td>
-                    <td className="r">{r.ccy} {money(r.amount)}</td>
+                    <td className="r">{r.amount === null ? <Badge tone="yellow">Menunggu rate</Badge> : `${r.ccy} ${money(r.amount)}`}</td>
                     <td>{r.kind === "Intercompany" ? (r.reminded ? <Badge tone="green">Terkirim</Badge> : <Badge>Belum</Badge>) : "—"}</td>
                   </tr>
                 ))}
