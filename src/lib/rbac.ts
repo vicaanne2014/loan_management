@@ -131,7 +131,6 @@ export const MENU: MenuGroup[] = [
     items: [
       { label: "Bank Loan Tunai", href: "/bank-loans/cash", perm: "facility.read" },
       { label: "Fasilitas Non-Cash", href: "/bank-loans/noncash-agreements", perm: "facility.read" },
-      { label: "Instrumen Non-Cash (lama)", href: "/bank-loans/noncash", perm: "facility.read" },
       { label: "Master Bank", href: "/bank-loans/banks", perm: "master.read" },
     ],
   },
