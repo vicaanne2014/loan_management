@@ -13,10 +13,12 @@ export type BankFacility = {
   margins: Partial<Record<BankTenor, string>>;
 };
 export type BankEvent =
-  | { type: "DRAWDOWN"; id: string; date: string; amount: string; tenor: BankTenor; benchmarkRate?: string | null }
-  | { type: "ROLLOVER"; drawdownId: string; date: string; benchmarkRate?: string | null }
-  | { type: "RATE"; drawdownId: string; periodStart: string; benchmarkRate: string }
-  | { type: "REPAYMENT"; drawdownId: string; date: string; principal: string };
+  | { type: "DRAWDOWN"; id: string; date: string; amount: string; tenor: BankTenor; benchmarkRate?: string | null; eventId?: string }
+  | { type: "ROLLOVER"; drawdownId: string; date: string; benchmarkRate?: string | null; eventId?: string }
+  | { type: "RATE"; drawdownId: string; periodStart: string; benchmarkRate: string; eventId?: string }
+  | { type: "REPAYMENT"; drawdownId: string; date: string; principal: string; eventId?: string }
+  | { type: "INTEREST_PAYMENT"; drawdownId: string; periodStart: string; date: string; amount: string; eventId?: string }
+  | { type: "REVERSAL"; reversesId: string; eventId?: string };
 
 export type PeriodStatus = "WAITING_RATE" | "ACTIVE" | "MATURED" | "PAID";
 export type Fee = { rate: string; fee: string };
@@ -104,11 +106,16 @@ export function feeForPeriod(setup: FeeSetup, plafond: string, undrawn: string, 
   };
 }
 
-type Period = { start: string; end: string; benchmarkRate: string | null };
+type Period = { start: string; end: string; benchmarkRate: string | null; interestPaidOn: string | null };
 type Drawdown = { id: string; date: string; principal: Decimal; tenor: BankTenor; repaidOn: string | null; periods: Period[] };
 
 const SAME_DAY_ORDER = { REPAYMENT: 0, ROLLOVER: 1, DRAWDOWN: 2 } as const;
-type DatedEvent = Exclude<BankEvent, { type: "RATE" }>;
+type DatedEvent = Extract<BankEvent, { type: keyof typeof SAME_DAY_ORDER }>;
+type RateEvent = Extract<BankEvent, { type: "RATE" }>;
+type InterestEvent = Extract<BankEvent, { type: "INTEREST_PAYMENT" }>;
+type RecordedEvent = Exclude<BankEvent, { type: "REVERSAL" }>;
+
+const INTEREST_TOLERANCE = "0.01";
 
 function usedAmount(facility: BankFacility, drawdowns: Drawdown[], asOf?: string): Decimal {
   return drawdowns
@@ -118,7 +125,12 @@ function usedAmount(facility: BankFacility, drawdowns: Drawdown[], asOf?: string
 }
 
 function newPeriod(start: string, tenor: BankTenor, benchmarkRate: string | null | undefined): Period {
-  return { start, end: addMonths(start, TENOR_MONTHS[tenor]), benchmarkRate: hasValue(benchmarkRate) ? checkedRate(benchmarkRate) : null };
+  return {
+    start,
+    end: addMonths(start, TENOR_MONTHS[tenor]),
+    benchmarkRate: hasValue(benchmarkRate) ? checkedRate(benchmarkRate) : null,
+    interestPaidOn: null,
+  };
 }
 
 function openDrawdown(drawdowns: Drawdown[], id: string): Drawdown {
@@ -164,30 +176,139 @@ function applyDated(facility: BankFacility, drawdowns: Drawdown[], event: DatedE
   drawdown.repaidOn = event.date;
 }
 
-function buildLedger(facility: BankFacility, events: BankEvent[]): Drawdown[] {
-  const dated = events
-    .filter((e): e is DatedEvent => e.type !== "RATE")
-    .sort((a, b) => a.date.localeCompare(b.date) || SAME_DAY_ORDER[a.type] - SAME_DAY_ORDER[b.type]);
-  const drawdowns: Drawdown[] = [];
-  dated.forEach((event) => applyDated(facility, drawdowns, event));
+function periodOf(drawdown: Drawdown | undefined, drawdownId: string, periodStart: string): Period {
+  const period = drawdown?.periods.find((p) => p.start === periodStart);
+  if (!period) throw new Error(`Tidak ada periode yang mulai ${periodStart} pada drawdown ${drawdownId}.`);
+  return period;
+}
 
-  for (const event of events) {
-    if (event.type !== "RATE") continue;
-    if (!hasValue(event.benchmarkRate)) throw new Error("Rate acuan wajib diisi.");
-    const period = drawdowns.find((d) => d.id === event.drawdownId)?.periods.find((p) => p.start === event.periodStart);
-    if (!period) throw new Error(`Tidak ada periode yang mulai ${event.periodStart} pada drawdown ${event.drawdownId}.`);
-    if (period.benchmarkRate !== null) throw new Error(`Periode ${event.periodStart} sudah punya rate. Koreksi lewat pembalik.`);
-    period.benchmarkRate = checkedRate(event.benchmarkRate);
+function applyRate(drawdowns: Drawdown[], event: RateEvent) {
+  if (!hasValue(event.benchmarkRate)) throw new Error("Rate acuan wajib diisi.");
+  const period = periodOf(drawdowns.find((d) => d.id === event.drawdownId), event.drawdownId, event.periodStart);
+  if (period.benchmarkRate !== null) throw new Error(`Periode ${event.periodStart} sudah punya rate. Koreksi lewat pembalik.`);
+  period.benchmarkRate = checkedRate(event.benchmarkRate);
+}
+
+function applyInterestPayment(facility: BankFacility, drawdowns: Drawdown[], event: InterestEvent) {
+  const drawdown = drawdowns.find((d) => d.id === event.drawdownId);
+  if (!drawdown) throw new Error(`Drawdown ${event.drawdownId} tidak ditemukan.`);
+  const period = periodOf(drawdown, event.drawdownId, event.periodStart);
+  if (period === drawdown.periods[drawdown.periods.length - 1]) {
+    throw new Error("Bunga periode berjalan dibayar bersama pokok. Bayar bunga saja hanya untuk periode yang sudah di-rollover.");
   }
+  const { interest } = bankInterest({
+    principal: drawdown.principal.toString(), benchmarkRate: period.benchmarkRate, margins: facility.margins,
+    tenor: drawdown.tenor, start: period.start, end: period.end,
+  });
+  if (interest === null) throw new Error(`Periode ${period.start} masih menunggu rate, bunganya belum bisa dibayar.`);
+  if (period.interestPaidOn) throw new Error(`Bunga periode ${period.start} sudah dibayar pada ${period.interestPaidOn}.`);
+  if (event.date < period.end) throw new Error(`Pembayaran bunga ${event.date} sebelum periode berakhir (${period.end}).`);
+  const paysInFull = PLAIN_NUMBER.test(event.amount) && new Decimal(event.amount).minus(interest).abs().lt(INTEREST_TOLERANCE);
+  if (!paysInFull) throw new Error(`Pembayaran harus bunga penuh ${interest}. Pembayaran sebagian tidak diizinkan.`);
+  period.interestPaidOn = event.date;
+}
+
+function ledgerOf(facility: BankFacility, events: RecordedEvent[]): Drawdown[] {
+  const drawdowns: Drawdown[] = [];
+  events
+    .filter((e): e is DatedEvent => e.type in SAME_DAY_ORDER)
+    .sort((a, b) => a.date.localeCompare(b.date) || SAME_DAY_ORDER[a.type] - SAME_DAY_ORDER[b.type])
+    .forEach((event) => applyDated(facility, drawdowns, event));
+  events.filter((e): e is RateEvent => e.type === "RATE").forEach((event) => applyRate(drawdowns, event));
+  events
+    .filter((e): e is InterestEvent => e.type === "INTEREST_PAYMENT")
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .forEach((event) => applyInterestPayment(facility, drawdowns, event));
 
   const unpriced = drawdowns.find((d) => d.repaidOn && d.periods[d.periods.length - 1].benchmarkRate === null);
   if (unpriced) throw new Error(`Drawdown ${unpriced.id} tidak bisa dilunasi: periode berjalan masih menunggu rate.`);
   return drawdowns;
 }
 
+function periodStarts(events: RecordedEvent[], drawdownId: string): string[] {
+  return events
+    .flatMap((e) => {
+      if (e.type === "DRAWDOWN") return e.id === drawdownId ? [e.date] : [];
+      return e.type === "ROLLOVER" && e.drawdownId === drawdownId ? [e.date] : [];
+    })
+    .sort();
+}
+
+function dependentsOf(target: RecordedEvent, active: RecordedEvent[]): RecordedEvent[] {
+  const others = active.filter((e) => e !== target);
+  if (target.type === "DRAWDOWN") return others.filter((e) => e.type !== "DRAWDOWN" && e.drawdownId === target.id);
+  if (target.type === "ROLLOVER") {
+    const closedStart = periodStarts(active, target.drawdownId).filter((start) => start < target.date).at(-1) ?? target.date;
+    return others.filter((e) => {
+      if (e.type === "DRAWDOWN" || e.drawdownId !== target.drawdownId) return false;
+      if (e.type === "ROLLOVER") return e.date > target.date;
+      if (e.type === "RATE") return e.periodStart >= target.date;
+      return e.type === "REPAYMENT" || e.periodStart >= closedStart;
+    });
+  }
+  if (target.type === "RATE") {
+    const isCurrent = periodStarts(active, target.drawdownId).at(-1) === target.periodStart;
+    return others.filter((e) => {
+      if (e.type === "INTEREST_PAYMENT") return e.drawdownId === target.drawdownId && e.periodStart === target.periodStart;
+      return isCurrent && e.type === "REPAYMENT" && e.drawdownId === target.drawdownId;
+    });
+  }
+  return [];
+}
+
+function activeEvents(facility: BankFacility, events: BankEvent[]): RecordedEvent[] {
+  const ids = events.flatMap((e) => (e.eventId ? [e.eventId] : []));
+  const repeated = ids.find((id, i) => ids.indexOf(id) !== i);
+  if (repeated) throw new Error(`Penanda transaksi ${repeated} dipakai dua kali.`);
+
+  const recorded = new Map<string, BankEvent>();
+  const reversed = new Set<string>();
+  let active: RecordedEvent[] = [];
+  let firstBreak: Error | null = null;
+  for (const event of events) {
+    if (event.type !== "REVERSAL") {
+      active.push(event);
+      if (event.eventId) recorded.set(event.eventId, event);
+      continue;
+    }
+    const target = recorded.get(event.reversesId);
+    if (!target) throw new Error(`Transaksi yang dibalik (${event.reversesId}) tidak ditemukan sebelum pembalik ini.`);
+    if (target.type === "REVERSAL") throw new Error("Baris pembalik tidak dapat dibalik.");
+    if (reversed.has(event.reversesId)) throw new Error(`Transaksi ${event.reversesId} sudah dibalik.`);
+    const dependents = dependentsOf(target, active);
+    if (dependents.length) {
+      throw new Error(
+        `Tidak bisa dibalik: ${dependents.length} transaksi lain bergantung padanya (${dependents.map((d) => d.type).join(", ")}). Balik yang lebih baru dulu.`,
+      );
+    }
+    const remaining = active.filter((e) => e !== target);
+    firstBreak ??= ledgerErrorOf(facility, active) ? null : ledgerErrorOf(facility, remaining);
+    active = remaining;
+    reversed.add(event.reversesId);
+    if (event.eventId) recorded.set(event.eventId, event);
+  }
+  if (firstBreak && ledgerErrorOf(facility, active)) {
+    throw new Error(`Tidak bisa dibalik karena transaksi lain bergantung padanya: ${firstBreak.message}`, { cause: firstBreak });
+  }
+  return active;
+}
+
+function ledgerErrorOf(facility: BankFacility, events: RecordedEvent[]): Error | null {
+  try {
+    ledgerOf(facility, events);
+    return null;
+  } catch (cause) {
+    return cause instanceof Error ? cause : new Error(String(cause));
+  }
+}
+
+function buildLedger(facility: BankFacility, events: BankEvent[]): Drawdown[] {
+  return ledgerOf(facility, activeEvents(facility, events));
+}
+
 function statusOf(drawdown: Drawdown, period: Period, asOf: string): PeriodStatus {
   const isLast = period === drawdown.periods[drawdown.periods.length - 1];
-  if (isLast && drawdown.repaidOn) return "PAID";
+  if (isLast ? drawdown.repaidOn : period.interestPaidOn) return "PAID";
   if (period.benchmarkRate === null) return "WAITING_RATE";
   return asOf > period.end ? "MATURED" : "ACTIVE";
 }
@@ -198,7 +319,9 @@ function viewAt(drawdowns: Drawdown[], asOf: string): Drawdown[] {
     .map((d) => ({
       ...d,
       repaidOn: d.repaidOn && d.repaidOn <= asOf ? d.repaidOn : null,
-      periods: d.periods.filter((p) => p.start <= asOf),
+      periods: d.periods
+        .filter((p) => p.start <= asOf)
+        .map((p) => ({ ...p, interestPaidOn: p.interestPaidOn && p.interestPaidOn <= asOf ? p.interestPaidOn : null })),
     }));
 }
 
@@ -213,29 +336,43 @@ function warningsOf(facility: BankFacility, drawdown: Drawdown, period: Period):
   return warnings;
 }
 
+function periodView(facility: BankFacility, drawdown: Drawdown, period: Period, asOf: string) {
+  const amounts = bankInterest({
+    principal: drawdown.principal.toString(), benchmarkRate: period.benchmarkRate, margins: facility.margins,
+    tenor: drawdown.tenor, start: period.start, end: period.end,
+  });
+  const rolledOver = period !== drawdown.periods[drawdown.periods.length - 1];
+  const owes = rolledOver && !period.interestPaidOn;
+  return {
+    start: period.start,
+    end: period.end,
+    benchmarkRate: period.benchmarkRate,
+    ...amounts,
+    status: statusOf(drawdown, period, asOf),
+    interestPaidOn: period.interestPaidOn,
+    owes,
+    interestOwed: owes ? amounts.interest : null,
+    warnings: warningsOf(facility, drawdown, period),
+  };
+}
+
 export function replayBank(facility: BankFacility, events: BankEvent[], asOf: string) {
   const drawdowns = viewAt(buildLedger(facility, events), asOf);
   const outstanding = drawdowns.filter((d) => !d.repaidOn).reduce((sum, d) => sum.plus(d.principal), new Decimal(0));
+  const views = drawdowns.map((d) => ({
+    id: d.id,
+    tenor: d.tenor,
+    principal: money(d.principal),
+    repaidOn: d.repaidOn,
+    periods: d.periods.map((p) => periodView(facility, d, p, asOf)),
+  }));
+  const owed = views.flatMap((d) => d.periods.filter((p) => p.owes));
   return {
     outstanding: money(outstanding),
     undrawn: money(new Decimal(facility.plafond).minus(usedAmount(facility, drawdowns))),
-    drawdowns: drawdowns.map((d) => ({
-      id: d.id,
-      tenor: d.tenor,
-      principal: money(d.principal),
-      repaidOn: d.repaidOn,
-      periods: d.periods.map((p) => ({
-        start: p.start,
-        end: p.end,
-        benchmarkRate: p.benchmarkRate,
-        ...bankInterest({
-          principal: d.principal.toString(), benchmarkRate: p.benchmarkRate, margins: facility.margins,
-          tenor: d.tenor, start: p.start, end: p.end,
-        }),
-        status: statusOf(d, p, asOf),
-        warnings: warningsOf(facility, d, p),
-      })),
-    })),
+    interestOwed: money(owed.reduce((sum, p) => sum.plus(p.interestOwed ?? 0), new Decimal(0))),
+    interestOwedIncomplete: owed.some((p) => p.interestOwed === null),
+    drawdowns: views,
   };
 }
 
