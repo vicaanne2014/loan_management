@@ -5,11 +5,11 @@ import Decimal from "decimal.js";
 import { Download, Link2 } from "lucide-react";
 import { pageGuard } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
+import { loadOutsideRows } from "./outside";
 import { FACILITY_COLS, type Facility } from "@/lib/data/cols";
 import { date, FACILITY_TYPE_LABEL, money, pct, PARTY_TYPE_LABEL } from "@/lib/format";
 import { Badge, Card, Empty, PageHeader, StatusBadge, TableWrap } from "@/components/ui";
 import { today } from "@/lib/today";
-import { daysBetween } from "@/lib/calc/engine";
 import { FilterSelect, PrintButton, SearchBox } from "@/components/ui/client";
 import { UtilBar } from "@/components/charts";
 
@@ -22,7 +22,7 @@ type Row = {
 };
 
 export default async function SummarizePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  await pageGuard("facility.read");
+  const session = await pageGuard("facility.read");
   const sp = await searchParams;
   const status = sp.status ?? "ACTIVE";
   const t = today();
@@ -42,18 +42,11 @@ export default async function SummarizePage({ searchParams }: { searchParams: Pr
     start: f.start_date, end: f.end_date, amend: f.current_amendment_no, status: f.status, days: f.days_to_expiry, ext: false, partyType: f.party_type,
   }));
   if (sp.ext !== "0" && !sp.ptype && !sp.segment && !sp.ftype) {
-    let e = db().from("external_facility").select("*, plafond_amount::text, outstanding_amount::text, margin_rate::text").eq("is_deleted", false);
-    if (sp.ccy) e = e.eq("currency_code", sp.ccy);
-    const { data: ext } = await e;
-    for (const x of ext ?? []) {
-      if (sp.q && !`${x.lender_name} ${x.borrower_name} ${x.agreement_number}`.toLowerCase().includes(sp.q.toLowerCase())) continue;
-      const out = new Decimal(x.outstanding_amount);
+    for (const x of await loadOutsideRows(session.role, { ccy: sp.ccy, q: sp.q }, t)) {
       rows.push({
-        key: x.id, party: `${x.lender_name} → ${x.borrower_name}`, short: "", sap: "—", agreement: x.agreement_number, type: "Di luar PAMA",
-        ccy: x.currency_code, plafond: x.plafond_amount, outstanding: x.outstanding_amount,
-        undrawn: new Decimal(x.plafond_amount).minus(out).toFixed(4), util: out.div(x.plafond_amount).times(100).toNumber(),
-        margin: x.margin_rate, start: x.start_date, end: x.end_date, amend: null, status: "ACTIVE",
-        days: x.end_date ? daysBetween(t, x.end_date) : null, ext: true, partyType: null,
+        key: x.id, party: `${x.lender} → ${x.borrower}`, short: "", sap: "—", agreement: "—", type: "Di luar PAMA",
+        ccy: x.currency, plafond: x.plafond, outstanding: x.outstanding, undrawn: x.undrawn, util: x.utilization,
+        margin: null, start: null, end: x.maturity, amend: null, status: "ACTIVE", days: x.days, ext: true, partyType: null,
       });
     }
   }

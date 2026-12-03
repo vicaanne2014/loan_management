@@ -122,7 +122,6 @@ export const MENU: MenuGroup[] = [
     items: [
       { label: "Ringkasan Fasilitas", href: "/intercompany/summarize", perm: "facility.read" },
       { label: "Fasilitas", href: "/intercompany/facilities", perm: "facility.read" },
-      { label: "Di Luar PAMA", href: "/intercompany/external", perm: "facility.read", roles: ["TREASURY_ADMIN", "TREASURY_MANAGER", "AUDITOR", "SYSTEM_ADMIN"] },
       { label: "Rekap Antar Anak", href: "/intercompany/subsidiary-loans", perm: "facility.read", roles: ["TREASURY_ADMIN", "TREASURY_MANAGER", "AUDITOR", "SYSTEM_ADMIN"] },
     ],
   },
