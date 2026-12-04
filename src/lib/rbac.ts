@@ -140,14 +140,6 @@ export const MENU: MenuGroup[] = [
     ],
   },
   {
-    key: "monitoring", label: "Monitoring", icon: "BellRing",
-    items: [
-      { label: "Jatuh Tempo & Overdue", href: "/monitoring/due-dates", perm: "transaction.read" },
-      { label: "Antrean Tagihan Bunga", href: "/monitoring/invoice-queue", perm: "transaction.read", roles: ["TREASURY_ADMIN", "TREASURY_MANAGER", "PIC_INVOICE", "AUDITOR"] },
-      { label: "Log Pengingat", href: "/monitoring/reminders", perm: "transaction.read" },
-    ],
-  },
-  {
     key: "admin", label: "Administrasi", icon: "ShieldCheck",
     items: [
       { label: "User & Role", href: "/admin/users", perm: "audit.read", roles: ["TREASURY_ADMIN", "TREASURY_MANAGER", "AUDITOR", "SYSTEM_ADMIN"] },

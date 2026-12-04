@@ -47,14 +47,14 @@ const group = (role: Role, key: string) => menuFor(role).find((g) => g.key === k
 const EVERYONE = [
   "/dashboard", "/master/related-parties", "/master/reference-rates", "/intercompany/facilities",
   "/bank-loans/cash", "/bank-loans/noncash-agreements", "/bank-loans/banks", "/leasing", "/leasing/lessors",
-  "/monitoring/due-dates", "/monitoring/reminders", "/admin/audit-log",
+  "/admin/audit-log",
 ];
 const SHARED = ["/master/configuration", "/intercompany/subsidiary-loans", "/admin/users"];
 const BEFORE: Record<Role, string[]> = {
-  TREASURY_ADMIN: [...EVERYONE, ...SHARED, "/monitoring/invoice-queue"],
-  TREASURY_MANAGER: [...EVERYONE, ...SHARED, "/monitoring/invoice-queue"],
-  PIC_INVOICE: [...EVERYONE, "/monitoring/invoice-queue"],
-  AUDITOR: [...EVERYONE, ...SHARED, "/monitoring/invoice-queue"],
+  TREASURY_ADMIN: [...EVERYONE, ...SHARED],
+  TREASURY_MANAGER: [...EVERYONE, ...SHARED],
+  PIC_INVOICE: [...EVERYONE],
+  AUDITOR: [...EVERYONE, ...SHARED],
   SYSTEM_ADMIN: [...EVERYONE, ...SHARED],
 };
 
@@ -71,6 +71,13 @@ describe("AC-1 master pindah ke Master Data", () => {
     expect(page).toContain('title="Bank List"');
     expect(page).toContain('crumb="Master Data"');
     expect(linesWith(/Master Bank/)).toEqual([]);
+  });
+});
+
+describe("menu Monitoring dihapus", () => {
+  it.each(ROLES)("%s tidak melihat grup maupun halaman Monitoring di menu", (role) => {
+    expect(menuFor(role).map((g) => g.key)).not.toContain("monitoring");
+    expect(hrefs(role).filter((h) => h.startsWith("/monitoring"))).toEqual([]);
   });
 });
 
