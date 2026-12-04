@@ -9,7 +9,6 @@ import { drawdownLabels } from "@/lib/drawdown-label";
 import { reportById, wpColumns, wpRow } from "@/lib/reports";
 import { FACILITY_TYPE_LABEL, PARTY_TYPE_LABEL, SEGMENT_LABEL } from "@/lib/format";
 import { today } from "@/lib/today";
-import { loadOutsideRows, showsOutsideRows } from "@/app/(app)/intercompany/summarize/outside";
 
 /** Seluruh ekspor Excel: /api/export/<jenis>[/<id>]?<filter>. Permission diperiksa per jenis (AM-16). */
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] }> }) {
@@ -77,14 +76,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] 
         if (sp.closable) q = q.eq("status", "ACTIVE").eq("outstanding_amount", 0).gt("total_drawn_amount", 0);
         if (sp.q) q = q.or(`party_name.ilike.%${sp.q}%,agreement_number.ilike.%${sp.q}%,short_name.ilike.%${sp.q}%`);
         const { data } = await q.order("agreement_number");
-        const outside = showsOutsideRows(sp) ? await loadOutsideRows(s.role!, { ccy: sp.ccy, q: sp.q }, stamp) : [];
-        const rows = [
-          ...((data ?? []) as unknown as Facility[]).map((f) => ({ ...f, type_l: FACILITY_TYPE_LABEL[f.facility_type] })),
-          ...outside.map((x) => ({
-            party_name: `${x.lender} → ${x.borrower}`, type_l: "Di luar PAMA", currency_code: x.currency, plafond_amount: x.plafond,
-            outstanding_amount: x.outstanding, undrawn_amount: x.undrawn, utilization_pct: x.utilization, end_date: x.maturity, status: "ACTIVE",
-          })),
-        ];
+        const rows = ((data ?? []) as unknown as Facility[]).map((f) => ({ ...f, type_l: FACILITY_TYPE_LABEL[f.facility_type] }));
         const cols: XCol[] = [
           { header: "Related Party", key: "party_name", width: 32 }, { header: "BP Number", key: "sap_party_number", width: 13 }, { header: "Agreement", key: "agreement_number", width: 18 },
           { header: "Jenis", key: "type_l" }, { header: "Mata Uang", key: "currency_code" }, { header: "Plafon", key: "plafond_amount", type: "money", width: 20 },

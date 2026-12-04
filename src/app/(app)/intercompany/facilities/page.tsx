@@ -2,17 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment, Suspense } from "react";
 import Decimal from "decimal.js";
-import { Download, Link2, Plus, RefreshCw } from "lucide-react";
+import { Download, Plus, RefreshCw } from "lucide-react";
 import { pageGuard, hasPerm } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, type Facility } from "@/lib/data/cols";
 import { pendingNoi } from "@/lib/data/tasks";
-import { today } from "@/lib/today";
-import { date, FACILITY_TYPE_LABEL, money, PARTY_TYPE_LABEL } from "@/lib/format";
+import { date, money, PARTY_TYPE_LABEL } from "@/lib/format";
 import { Badge, Card, cx, Empty, LinkButton, Notice, PageHeader, StatusBadge, TableWrap } from "@/components/ui";
 import { FilterSelect, PrintButton, SearchBox, SubmitButton } from "@/components/ui/client";
 import { syncClearingAction, syncNoiAction } from "../actions";
-import { loadOutsideRows, showsOutsideRows } from "../summarize/outside";
 import { CompanyGroup } from "./company-group";
 import { AMENDMENT_COLS, amendmentChange, type Amendment } from "./amendment-change";
 
@@ -36,10 +34,11 @@ function TotalCells({ rows }: { rows: Amounts[] }) {
       {KEYS.map((k) => (
         <td key={k} className="r font-semibold">{totals.map((t) => <div key={t.currency}>{`${t.currency} ${money(t[k])}`}</div>)}</td>
       ))}
-      <td colSpan={2} />
     </>
   );
 }
+
+const HEAD = "md:sticky md:top-[88px] md:z-10 print:static";
 
 const amountsOf = (f: Facility): Amounts => ({ currency: f.currency_code, plafond: f.plafond_amount, outstanding: f.outstanding_amount, undrawn: f.undrawn_amount });
 
@@ -60,7 +59,6 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
   const rows = (data ?? []) as unknown as Facility[];
   const amendments = await db().from("facility_amendment").select(AMENDMENT_COLS).in("facility_id", rows.map((f) => f.id)).order("amendment_no");
   const amendmentsOf = (id: string) => ((amendments.data ?? []) as unknown as (Amendment & { facility_id: string })[]).filter((a) => a.facility_id === id);
-  const outside = showsOutsideRows(sp) ? await loadOutsideRows(s.role, { ccy: sp.ccy, q: sp.q }, today()) : [];
   const companies = [...new Set(rows.map((f) => f.related_party_id))]
     .map((id) => ({ id, facilities: rows.filter((f) => f.related_party_id === id) }))
     .sort((a, b) => a.facilities[0].party_name.localeCompare(b.facilities[0].party_name));
@@ -69,7 +67,6 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
   const canWrite = hasPerm(s, "facility.write");
   const canTxn = hasPerm(s, "transaction.write");
   const noi = canTxn ? await pendingNoi() : 0;
-  const all: Amounts[] = [...rows.map(amountsOf), ...outside];
 
   return (
     <>
@@ -105,12 +102,12 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
             <FilterSelect name="ccy" label="Mata uang" options={[{ value: "USD", label: "USD" }, { value: "IDR", label: "IDR" }]} />
           </Suspense>
         </div>
-        <TableWrap className="border-0">
+        <TableWrap className="border-0 md:overflow-visible print:overflow-visible">
           <table className="tbl">
             <thead>
               <tr>
-                <th>No. Agreement</th><th>Jenis</th><th className="r">Plafon</th><th className="r">Outstanding</th>
-                <th className="r">Undrawn</th><th>Jatuh Tempo</th><th>Status</th>
+                <th className={HEAD}>No. Agreement</th><th className={cx("r", HEAD)}>Plafon</th><th className={cx("r", HEAD)}>Outstanding</th>
+                <th className={cx("r", HEAD)}>Undrawn</th>
               </tr>
             </thead>
             {companies.map(({ id, facilities }) => (
@@ -120,66 +117,43 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
                 {facilities.map((f) => (
                   <Fragment key={f.id}>
                     <tr className={cx(f.status === "DRAFT" && "[&>td]:bg-[#fafafa] text-ink-2")}>
-                      <td className="pl-9"><Link href={`/intercompany/facilities/${f.id}`} className="font-semibold text-pama-blue hover:underline">{f.agreement_number}</Link></td>
-                      <td>{FACILITY_TYPE_LABEL[f.facility_type]}</td>
-                      <td className="r">{`${f.currency_code} ${money(f.plafond_amount)}`}</td>
-                      <td className="r">{money(f.outstanding_amount)}</td>
-                      <td className="r">{money(f.undrawn_amount)}</td>
-                      <td className="whitespace-nowrap">{date(f.end_date)}</td>
-                      <td className="space-y-1">
-                        <StatusBadge status={f.status} />
+                      <td className="space-y-1 pl-9">
+                        <Link href={`/intercompany/facilities/${f.id}`} className="block font-semibold text-pama-blue hover:underline">{f.agreement_number}</Link>
+                        {f.status !== "ACTIVE" && <StatusBadge status={f.status} />}
                         {f.status === "ACTIVE" && f.days_to_expiry < 90 && f.days_to_expiry >= 0 && <Badge tone="yellow">Jatuh tempo {f.days_to_expiry} hari</Badge>}
                         {f.status === "ACTIVE" && f.days_to_expiry < 0 && <Badge tone="red">Kadaluarsa</Badge>}
                       </td>
+                      <td className="r">{`${f.currency_code} ${money(f.plafond_amount)}`}</td>
+                      <td className="r">{money(f.outstanding_amount)}</td>
+                      <td className="r">{money(f.undrawn_amount)}</td>
                     </tr>
                     {amendmentsOf(f.id).map((a) => (
                       <tr key={a.id} className="text-[13px] text-ink-2">
                         <td className="pl-14">└ <Link href={`/intercompany/facilities/${f.id}?tab=riwayat`} className="hover:text-pama-blue">{`Amandemen ${a.amendment_no}`}</Link></td>
-                        <td colSpan={6}>{amendmentChange(a)} · {date(a.amendment_date)}</td>
+                        <td colSpan={3}>{amendmentChange(a)} · {date(a.amendment_date)}</td>
                       </tr>
                     ))}
                   </Fragment>
                 ))}
               </CompanyGroup>
             ))}
-            {outside.length > 0 && (
-              <CompanyGroup key={`outside|${groupKey}`} name="Di luar PAMA" sub={`${outside.length} pinjaman antar anak perusahaan`} defaultOpen={opened}
-                totals={<TotalCells rows={outside} />}>
-                {outside.map((x) => (
-                  <tr key={x.id}>
-                    <td className="pl-9">{`${x.lender} → ${x.borrower}`}</td>
-                    <td><Badge tone="purple"><Link2 size={12} /> Ext</Badge></td>
-                    <td className="r">{`${x.currency} ${money(x.plafond)}`}</td>
-                    <td className="r">{money(x.outstanding)}</td>
-                    <td className="r">{money(x.undrawn)}</td>
-                    <td className="whitespace-nowrap">{date(x.maturity)}</td>
-                    <td className="space-y-1">
-                      <StatusBadge status="ACTIVE" />
-                      {x.days !== null && x.days < 0 && <Badge tone="red">Kadaluarsa</Badge>}
-                      {x.days !== null && x.days >= 0 && x.days < 90 && <Badge tone="yellow">Jatuh tempo {x.days} hari</Badge>}
-                    </td>
-                  </tr>
-                ))}
-              </CompanyGroup>
-            )}
-            {all.length > 0 && (
+            {rows.length > 0 && (
               <tfoot>
-                {totalsByCurrency(all).map((t) => (
+                {totalsByCurrency(rows.map(amountsOf)).map((t) => (
                   <tr key={t.currency}>
-                    <td colSpan={2}>{`TOTAL ${t.currency}`}</td>
+                    <td>{`TOTAL ${t.currency}`}</td>
                     <td className="r">{`${t.currency} ${money(t.plafond)}`}</td>
                     <td className="r">{money(t.outstanding)}</td>
                     <td className="r">{money(t.undrawn)}</td>
-                    <td colSpan={2} />
                   </tr>
                 ))}
               </tfoot>
             )}
           </table>
-          {all.length === 0 && <Empty title="Belum ada fasilitas">{canWrite ? "Buat fasilitas baru — gate Borrowing & BoC Approval dilalui lebih dulu." : "Ubah filter pencarian."}</Empty>}
+          {rows.length === 0 && <Empty title="Belum ada fasilitas">{canWrite ? "Buat fasilitas baru — gate Borrowing & BoC Approval dilalui lebih dulu." : "Ubah filter pencarian."}</Empty>}
         </TableWrap>
         <p className="mt-3 text-[12.5px] text-muted">
-          Klik nama perusahaan untuk melihat agreement-nya. Outstanding dan undrawn dihitung dari transaksi terposting.
+          Klik nama perusahaan untuk melihat agreement-nya; jenis, jatuh tempo dan status ada di halaman agreement. Outstanding dan undrawn dihitung dari transaksi terposting.
         </p>
       </Card>
     </>

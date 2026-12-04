@@ -172,7 +172,7 @@ describe("AC-1 satu menu Fasilitas", () => {
 describe("AC-2 daftar per perusahaan", () => {
   it("satu kelompok per perusahaan, tertutup, dengan total per mata uang yang tidak dijumlahkan", async () => {
     const html = await list();
-    expect(html.match(/aria-expanded="false"/g)).toHaveLength(3);
+    expect(html.match(/aria-expanded="false"/g)).toHaveLength(2);
     const alfa = text(between(html, "PT Alfa", "AGR-001"));
     expect(alfa).toContain("2 agreement");
     expect(alfa).toContain("USD 10.000.000,00");
@@ -184,7 +184,7 @@ describe("AC-2 daftar per perusahaan", () => {
     expect(alfaRows).not.toContain("AGR-003");
     expect(html).not.toContain("AGR-004");
     expect(text(between(html, "<tfoot"))).toContain("TOTAL USD");
-    expect(text(between(html, "<tfoot"))).toContain("13.000.000,00");
+    expect(text(between(html, "<tfoot"))).toContain("12.000.000,00");
   });
 
   it("amandemen tampil di bawah agreement-nya, berurutan", async () => {
@@ -204,21 +204,16 @@ describe("AC-2 daftar per perusahaan", () => {
     expect(await list({ q: "Alfa" })).not.toContain('aria-expanded="false"');
   });
 
-  it("filter segmen dan tipe menyaring agreement dan menyembunyikan baris luar PAMA", async () => {
+  it("filter segmen dan tipe menyaring agreement", async () => {
     const html = await list({ segment: "MINING_CONTRACTOR" });
     expect(html).not.toContain("AGR-001");
     expect(html).not.toContain("PT Luar");
   });
 
-  it("baris di luar PAMA tampil dan masuk total, kecuali filter perusahaan atau pilihan tidak termasuk", async () => {
-    expect(await list()).toContain("PT Luar");
-    expect(await list({ party: "p1" })).not.toContain("PT Luar");
-    expect(await list({ ext: "0" })).not.toContain("PT Luar");
+  it("alamat lama ext=0 dan filter perusahaan tetap menampilkan fasilitas PAMA saja", async () => {
     expect(text(between(await list({ ext: "0" }), "<tfoot"))).toContain("12.000.000,00");
-  });
-
-  it("role tanpa akses rekap tidak melihat baris di luar PAMA", async () => {
-    perms.role = "PIC_INVOICE";
+    expect(await list({ ext: "0" })).not.toContain("PT Luar");
+    expect(await list({ party: "p1" })).not.toContain("PT Luar");
     expect(await list()).not.toContain("PT Luar");
   });
 
@@ -259,27 +254,28 @@ describe("AC-2 Excel sama dengan layar", () => {
   };
   const totals = (rows: unknown[][]) => rows.filter((r) => String(r[0]).startsWith("TOTAL"));
 
-  it("baris di luar PAMA ikut dan total dipisah per mata uang", async () => {
+  it("hanya fasilitas PAMA dan total dipisah per mata uang", async () => {
     const rows = await sheet("");
-    expect(rows.map((r) => r[0])).toEqual(["PT Alfa", "PT Alfa", "PT Beta", "PT Luar → PT Lain", "TOTAL USD", "TOTAL IDR"]);
-    expect(rows[3].slice(3, 8)).toEqual(["Di luar PAMA", "USD", 1000000, 400000, 600000]);
-    expect(totals(rows).map((r) => r[5])).toEqual([{ formula: 'SUMIF(E7:E10,"USD",F7:F10)' }, { formula: 'SUMIF(E7:E10,"IDR",F7:F10)' }]);
-    expect(totals(rows).map((r) => r[7])).toEqual([{ formula: 'SUMIF(E7:E10,"USD",H7:H10)' }, { formula: 'SUMIF(E7:E10,"IDR",H7:H10)' }]);
+    expect(rows.map((r) => r[0])).toEqual(["PT Alfa", "PT Alfa", "PT Beta", "TOTAL USD", "TOTAL IDR"]);
+    expect(totals(rows).map((r) => r[5])).toEqual([{ formula: 'SUMIF(E7:E9,"USD",F7:F9)' }, { formula: 'SUMIF(E7:E9,"IDR",F7:F9)' }]);
+    expect(totals(rows).map((r) => r[7])).toEqual([{ formula: 'SUMIF(E7:E9,"USD",H7:H9)' }, { formula: 'SUMIF(E7:E9,"IDR",H7:H9)' }]);
   });
 
-  it.each(["ext=0", "party=p1", "ptype=SUBSIDIARY", "segment=COAL_TRADER", "ftype=REVOLVING", "closable=1", "ccy=IDR"])("%s tanpa baris di luar PAMA, sama dengan layar", async (query) => {
-    expect((await sheet(query)).map((r) => r[0])).not.toContain("PT Luar → PT Lain");
-    expect(await list(Object.fromEntries(new URLSearchParams(query)))).not.toContain("PT Luar");
-  });
-
-  it("role tanpa akses rekap tidak mendapat baris di luar PAMA di Excel", async () => {
-    perms.role = "PIC_INVOICE";
+  it.each(ROLES)("%s tidak mendapat pinjaman antar anak di layar maupun Excel", async (role) => {
+    perms.role = role;
+    expect(await list()).not.toContain("PT Luar");
     expect((await sheet("")).map((r) => r[0])).not.toContain("PT Luar → PT Lain");
   });
 
-  it("hanya baris luar PAMA yang cocok tetap diunduh dengan totalnya", async () => {
+  it("pencarian yang hanya cocok dengan pinjaman antar anak tidak menghasilkan baris maupun total", async () => {
     const rows = await sheet("q=Luar");
-    expect(rows.map((r) => r[0])).toEqual(["PT Luar → PT Lain", "TOTAL USD"]);
+    expect(rows.map((r) => r[0])).not.toContain("PT Luar → PT Lain");
+    expect(totals(rows)).toEqual([]);
+  });
+
+  it.each(["", "q=Luar", "ccy=USD", "status=all", "ext=0", "party=p1", "ptype=SUBSIDIARY", "segment=COAL_TRADER", "ftype=REVOLVING", "closable=1", "ccy=IDR"])("%s tanpa pinjaman antar anak di layar dan Excel", async (query) => {
+    expect((await sheet(query)).map((r) => r[0])).not.toContain("PT Luar → PT Lain");
+    expect(await list(Object.fromEntries(new URLSearchParams(query)))).not.toContain("PT Luar");
   });
 });
 
