@@ -33,7 +33,7 @@ export function AmendmentForm({ facility, policyText, todayIso }: {
     <form action={action} className="max-w-[900px] space-y-5">
       <input type="hidden" name="facilityId" value={facility.id} />
       <Card className="p-6">
-        <SectionTitle sub="Nilai lama tetap tersimpan. Transaksi yang sudah ada tidak berubah — tranche memakai margin snapshot (AM-8).">Jenis amandemen</SectionTitle>
+        <SectionTitle sub="Nilai lama tetap tersimpan. Transaksi yang sudah ada tidak berubah — penarikan memakai margin snapshot (AM-8).">Jenis amandemen</SectionTitle>
         <div className="grid gap-2 sm:grid-cols-5">
           {TYPES.map((t) => (
             <label key={t.v} className={cx("cursor-pointer rounded-xl border p-3 text-center text-[14px]", type === t.v ? "border-pama-blue bg-pama-blue-50 font-semibold" : "border-line hover:bg-canvas")}>
@@ -116,7 +116,7 @@ export function AmendmentForm({ facility, policyText, todayIso }: {
 
       {state?.error && <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
       <div className="flex justify-end gap-2">
-        <LinkButton href={`/intercompany/facilities/${facility.id}?tab=amandemen`} variant="outline">Batal</LinkButton>
+        <LinkButton href={`/intercompany/facilities/${facility.id}?tab=riwayat`} variant="outline">Batal</LinkButton>
         <SubmitButton variant="warning">Simpan Amandemen</SubmitButton>
       </div>
     </form>

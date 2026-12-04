@@ -11,6 +11,8 @@ import {
 import { FACILITY_COLS, TRANCHE_COLS, TXN_COLS, type Facility, type Tranche, type Txn } from "@/lib/data/cols";
 import type { Session } from "@/lib/session";
 import { money } from "@/lib/format";
+import { facilityDrawdownLabels, type Drawdown } from "@/lib/drawdown-label";
+import { chunks, pageAll } from "@/lib/data/bank-cash-load";
 
 function acceptsTransaction(status: string, type: TxnType) {
   return status === "ACTIVE" || (status === "EXPIRED" && type !== "DRAWDOWN");
@@ -25,7 +27,17 @@ export async function getFacility(id: string): Promise<Facility | null> {
 
 export async function listTranches(facilityId: string): Promise<Tranche[]> {
   const res = await db().from("v_tranche_position").select(TRANCHE_COLS).eq("facility_id", facilityId).order("tranche_no");
-  return must(res, "tranche") as unknown as Tranche[];
+  return must(res, "penarikan") as unknown as Tranche[];
+}
+
+export async function drawdownLabelsFor(facilityIds: string[]): Promise<Map<string, string>> {
+  const draws: (Drawdown & { facility_id: string })[] = [];
+  for (const ids of chunks([...new Set(facilityIds)])) {
+    draws.push(...(await pageAll<Drawdown & { facility_id: string }>(
+      (from, to) => db().from("v_tranche_position").select("id, facility_id, tranche_no, disbursement_date").in("facility_id", ids).order("id").range(from, to), "penarikan",
+    )));
+  }
+  return facilityDrawdownLabels(draws);
 }
 
 export async function listTransactions(facilityId: string): Promise<Txn[]> {
@@ -87,7 +99,7 @@ async function trancheAllocations(trancheId: string, excludeTxnId?: string) {
     .eq("tranche_id", trancheId)
     .eq("loan_transaction.is_deleted", false)
     .neq("loan_transaction.status", "REVERSED");
-  const rows = (must(res, "alokasi tranche") as unknown as AllocRow[]).filter((r) => r.loan_transaction.id !== excludeTxnId);
+  const rows = (must(res, "alokasi penarikan") as unknown as AllocRow[]).filter((r) => r.loan_transaction.id !== excludeTxnId);
   return rows;
 }
 
@@ -192,11 +204,12 @@ export async function previewTransaction(input: TxnInput): Promise<Preview> {
     };
   } else {
     if (!input.trancheId) {
-      return { ...out, ok: false, errors: [...errors, "Pilih tranche. Setiap pelunasan/bunga wajib menunjuk tranche (AM-12)."] };
+      return { ...out, ok: false, errors: [...errors, "Pilih penarikan. Setiap pelunasan/bunga wajib menunjuk penarikan (AM-12)."] };
     }
     const { data: trRaw } = await db().from("v_tranche_position").select(TRANCHE_COLS).eq("id", input.trancheId).maybeSingle();
     const tr = trRaw as unknown as Tranche | null;
-    if (!tr || tr.facility_id !== f.id) return { ...out, ok: false, errors: [...errors, "Tranche tidak ditemukan pada fasilitas ini."] };
+    if (!tr || tr.facility_id !== f.id) return { ...out, ok: false, errors: [...errors, "Penarikan tidak ditemukan pada fasilitas ini."] };
+    const label = (await drawdownLabelsFor([f.id])).get(tr.id) ?? "Penarikan";
     const running = await runningPeriodTerms(tr.id, input.disbursementDate, input.excludeTxnId);
     if (running) ({ margin, benchmark } = running);
 
@@ -218,7 +231,7 @@ export async function previewTransaction(input: TxnInput): Promise<Preview> {
       if (principal.lte(0)) errors.push("Pokok pelunasan harus lebih dari 0.");
       if (principal.gt(remainingAll)) {
         errors.push(
-          `Pelunasan ${f.currency_code} ${money(principal.toString())} melebihi sisa tranche #${tr.tranche_no} ${f.currency_code} ${money(remainingAll.toString())}.`,
+          `Pelunasan ${f.currency_code} ${money(principal.toString())} melebihi sisa ${label} ${f.currency_code} ${money(remainingAll.toString())}.`,
         );
       }
     }
@@ -233,9 +246,9 @@ export async function previewTransaction(input: TxnInput): Promise<Preview> {
     };
     out.tranche = { no: tr.tranche_no, outstanding: tr.outstanding_principal, remainingBefore: remainingBefore.toFixed(4) };
     if (isPeriod && mids.length) {
-      warnings.push(`Basis dikurangi ${mids.length} pelunasan tengah periode pada tranche #${tr.tranche_no} (${mids.map((m) => m.label).join(", ")}).`);
+      warnings.push(`Basis dikurangi ${mids.length} pelunasan tengah periode pada ${label} (${mids.map((m) => m.label).join(", ")}).`);
     }
-    if (closes) warnings.push(`Pelunasan ini menutup tranche #${tr.tranche_no}: basis bunga = sisa tranche.`);
+    if (closes) warnings.push(`Pelunasan ini menutup ${label}: basis bunga = sisa penarikan.`);
   }
 
   const isNumeric = (v: string) => /^-?\d*\.?\d+$/.test(v.trim());

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Decimal from "decimal.js";
-import type { Txn, Tranche } from "@/lib/data/cols";
+import type { Txn } from "@/lib/data/cols";
 import { date, money, pct, SOURCE_LABEL, TXN_TYPE_LABEL } from "@/lib/format";
 import { Badge, cx, Empty, StatusBadge } from "@/components/ui";
 
@@ -8,8 +8,7 @@ const SRC_TONE: Record<string, "blue" | "purple" | "green" | "gray" | "yellow" |
   AUTO_PAMAFIX: "purple", AUTO_SAP: "blue", AUTO_OTC: "green", MANUAL: "yellow", MIGRATION: "gray", SYSTEM: "orange",
 };
 
-export function WorkingPaperGrid({ facilityId, txns, tranches, ccy }: { facilityId: string; txns: Txn[]; tranches: Tranche[]; ccy: string }) {
-  const trNo = new Map(tranches.map((t) => [t.id, t.tranche_no]));
+export function WorkingPaperGrid({ facilityId, txns, ccy }: { facilityId: string; txns: Txn[]; ccy: string }) {
   // Total dari RECORD, bukan rentang sel (BR-44a); baris reversed & pembaliknya saling meniadakan → dikecualikan
   const live = txns.filter((t) => t.status !== "REVERSED" && t.txn_type !== "REVERSAL");
   const sum = (k: keyof Txn) => live.reduce((a, t) => a.plus(new Decimal((t[k] as string) || 0)), new Decimal(0)).toFixed(4);
@@ -20,7 +19,7 @@ export function WorkingPaperGrid({ facilityId, txns, tranches, ccy }: { facility
       <table className="tbl wp">
         <thead>
           <tr className="grp">
-            <th className="blank" colSpan={7} />
+            <th className="blank" colSpan={6} />
             <th colSpan={1} className="blank" />
             <th colSpan={3}>Settlement</th>
             <th className="blank" />
@@ -28,7 +27,7 @@ export function WorkingPaperGrid({ facilityId, txns, tranches, ccy }: { facility
             <th className="blank" colSpan={5} />
           </tr>
           <tr>
-            <th>Ln</th><th>Trc</th><th>Jenis</th><th>Notice Date</th><th>Disbursement</th><th>Due Date</th><th className="r">Days</th>
+            <th>Ln</th><th>Jenis</th><th>Notice Date</th><th>Disbursement</th><th>Due Date</th><th className="r">Days</th>
             <th className="r">Drawdown Loan</th>
             <th className="r">Principal</th>
             <th className="r" title="Basis × (Benchmark + Margin) × Days ÷ 360">Interest</th>
@@ -45,7 +44,6 @@ export function WorkingPaperGrid({ facilityId, txns, tranches, ccy }: { facility
             return (
               <tr key={t.id} className={cx(t.status === "REVERSED" && "reversed", (t.status === "DRAFT" || t.status === "VERIFIED") && "draft")}>
                 <td className="num">{t.line_no}</td>
-                <td>{t.tranche_id ? `#${trNo.get(t.tranche_id) ?? "?"}` : <span className="text-muted">baru</span>}</td>
                 <td>
                   {TXN_TYPE_LABEL[t.txn_type]}
                   {t.interest_base_mode === "MANUAL_OVERRIDE" && <Badge tone="red" className="ml-1">!</Badge>}
@@ -72,7 +70,7 @@ export function WorkingPaperGrid({ facilityId, txns, tranches, ccy }: { facility
         </tbody>
         <tfoot>
           <tr>
-            <td colSpan={7}>TOTAL {ccy} <span className="font-normal text-muted">(tanpa baris reversed)</span></td>
+            <td colSpan={6}>TOTAL {ccy} <span className="font-normal text-muted">(tanpa baris reversed)</span></td>
             <td className="r num">{money(sum("drawdown_amount"))}</td>
             <td className="r num">{money(sum("settlement_principal"))}</td>
             <td className="r num">{money(sum("interest_amount"))}</td>

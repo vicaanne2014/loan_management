@@ -6,7 +6,11 @@ import { loadSubsidiaryRows } from "../subsidiary-loans/store";
 /** Sama dengan role yang boleh membuka Rekap Antar Anak. */
 const ROLES: Role[] = ["TREASURY_ADMIN", "TREASURY_MANAGER", "AUDITOR", "SYSTEM_ADMIN"];
 
-/** Baris "di luar PAMA" pada Ringkasan Fasilitas, bersumber dari Rekap Antar Anak. */
+export function showsOutsideRows(sp: Record<string, string | undefined>) {
+  return sp.ext !== "0" && !sp.ptype && !sp.segment && !sp.ftype && !sp.party && !sp.closable;
+}
+
+/** Baris "di luar PAMA" pada layar Fasilitas, bersumber dari Rekap Antar Anak. */
 export async function loadOutsideRows(role: Role, filter: { ccy?: string; q?: string }, asOf: string) {
   if (!ROLES.includes(role)) return [];
   const q = filter.q?.toLowerCase() ?? "";

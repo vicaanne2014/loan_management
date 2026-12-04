@@ -8,11 +8,12 @@ import { requirePermission } from "@/lib/session";
 import { act, errMsg, num, str, type FormState } from "@/lib/action";
 import { discardAttachment, storeAttachment } from "@/lib/attachments";
 import { allOrNothing, assertSaved } from "@/lib/undo";
-import { createTransaction, getFacility, getTxn, logApproval, verifyTransaction, type TxnInput } from "@/lib/data/txn";
+import { createTransaction, getFacility, getTxn, listTranches, logApproval, verifyTransaction, type TxnInput } from "@/lib/data/txn";
 import { rolloverTranche, runJob } from "@/lib/jobs";
 import { readXlsx } from "@/lib/excel";
 import type { TxnType } from "@/lib/calc/engine";
 import { money } from "@/lib/format";
+import { drawdownMessage } from "@/lib/drawdown-label";
 
 const D = (v: string) => new Decimal(v || 0);
 const pctToDec = (v: string) => (v ? new Decimal(v).div(100).toString() : "");
@@ -298,8 +299,8 @@ export async function createAmendment(_: FormState, fd: FormData): Promise<FormS
       };
       await attach(files.agreement, "AMENDMENT", am.id, "AMENDMENT");
       if (needsGate) {
-        await attach(files.borrowing, "FACILITY_APPROVAL", id, "BORROWING_APPROVAL");
-        await attach(files.boc, "FACILITY_APPROVAL", id, "BOC_APPROVAL");
+        await attach(files.borrowing, "AMENDMENT", am.id, "BORROWING_APPROVAL");
+        await attach(files.boc, "AMENDMENT", am.id, "BOC_APPROVAL");
         const now = new Date().toISOString();
         assertSaved(await db().from("facility_approval").insert([
           { facility_id: id, amendment_id: am.id, gate_type: "BORROWING", is_fulfilled: true, policy_ack: false, fulfilled_by: s.user.id, fulfilled_at: now },
@@ -318,7 +319,7 @@ export async function createAmendment(_: FormState, fd: FormData): Promise<FormS
     return { error: errMsg(e) };
   }
   revalidatePath("/intercompany");
-  redirect(`/intercompany/facilities/${id}?tab=amandemen&ok=${encodeURIComponent("Amandemen tercatat. Transaksi baru memakai nilai baru; transaksi lama tidak berubah.")}`);
+  redirect(`/intercompany/facilities/${id}?tab=riwayat&ok=${encodeURIComponent("Amandemen tercatat. Transaksi baru memakai nilai baru; transaksi lama tidak berubah.")}`);
 }
 
 // ================================================================ TRANSAKSI
@@ -385,7 +386,7 @@ export async function reverseTxn(fd: FormData) {
   const s = await requirePermission("transaction.post");
   await act(txnBack(fd), async () => {
     const { error } = await db().rpc("fn_reverse_transaction", { p_txn: str(fd, "id"), p_actor: s.user.id, p_role: s.role, p_reason: str(fd, "reason") });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(drawdownMessage(error.message, await listTranches(str(fd, "facilityId"))));
     return "Reversal dibuat: baris asli REVERSED, baris pembalik POSTED. Riwayat tetap lengkap.";
   });
 }
@@ -405,7 +406,7 @@ export async function deleteDraftTxn(fd: FormData) {
 
 export async function rolloverAction(fd: FormData) {
   const s = await requirePermission("transaction.write");
-  await act(`/intercompany/facilities/${str(fd, "facilityId")}?tab=tranche`, async () => rolloverTranche(s, str(fd, "trancheId")));
+  await act(`/intercompany/facilities/${str(fd, "facilityId")}?tab=kertas-kerja`, async () => rolloverTranche(s, str(fd, "trancheId")));
 }
 
 export async function syncNoiAction(fd: FormData) {

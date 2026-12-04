@@ -4,13 +4,14 @@ import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, TRANCHE_COLS, type Facility, type Tranche } from "@/lib/data/cols";
 import { today } from "@/lib/today";
 import { addDays, daysBetween } from "@/lib/calc/engine";
+import { drawdownLabelsFor } from "@/lib/data/txn";
 import { loadCashInputs } from "@/lib/data/bank-cash-load";
 import { bankSummary } from "@/lib/data/bank-cash-overview";
 
 const D = (v: unknown) => new Decimal((v as string) ?? 0);
 
 export type DueItem = {
-  facilityId: string; agreement: string; party: string; trancheNo: number; dueDate: string; days: number;
+  facilityId: string; agreement: string; party: string; trancheNo: number; drawdownLabel: string; dueDate: string; days: number;
   outstanding: string; currency: string; kind: "overdue" | "upcoming";
 };
 
@@ -44,6 +45,7 @@ export async function dashboardData(ccy: string) {
     byParty.set(k, cur);
   }
 
+  const labels = await drawdownLabelsFor(tranches.map((x) => x.facility_id));
   const due: DueItem[] = [];
   for (const tr of tranches) {
     if (tr.status !== "OPEN" || !tr.last_period_end) continue;
@@ -51,7 +53,7 @@ export async function dashboardData(ccy: string) {
     const days = daysBetween(t, tr.last_period_end);
     if (days > 90) continue;
     due.push({
-      facilityId: f.id, agreement: f.agreement_number, party: f.short_name ?? f.party_name, trancheNo: tr.tranche_no,
+      facilityId: f.id, agreement: f.agreement_number, party: f.short_name ?? f.party_name, trancheNo: tr.tranche_no, drawdownLabel: labels.get(tr.id)!,
       dueDate: tr.last_period_end, days, outstanding: tr.outstanding_principal, currency: f.currency_code,
       kind: days < 0 ? "overdue" : "upcoming",
     });

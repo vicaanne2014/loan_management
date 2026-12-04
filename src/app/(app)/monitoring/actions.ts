@@ -4,7 +4,7 @@ import Decimal from "decimal.js";
 import { db } from "@/lib/supabase/server";
 import { requirePermission } from "@/lib/session";
 import { act, str } from "@/lib/action";
-import { logApproval } from "@/lib/data/txn";
+import { drawdownLabelsFor, logApproval } from "@/lib/data/txn";
 import { runJob } from "@/lib/jobs";
 import { money } from "@/lib/format";
 
@@ -115,13 +115,13 @@ export async function resendReminder(fd: FormData) {
   });
 }
 
-/** Kirim pengingat manual untuk tranche terpilih (batch dari layar Jatuh Tempo). */
 export async function sendManualReminder(fd: FormData) {
   const s = await requirePermission("transaction.read");
   await act(str(fd, "back") || "/monitoring/due-dates", async () => {
     const ids = fd.getAll("tranche").map(String).filter(Boolean);
     if (!ids.length) throw new Error("Pilih minimal satu baris.");
     const { data: trs } = await db().from("v_tranche_position").select("id, facility_id, tranche_no, last_period_end, outstanding_principal::text").in("id", ids);
+    const labels = await drawdownLabelsFor((trs ?? []).map((t) => t.facility_id));
     let n = 0;
     for (const t of trs ?? []) {
       const { data: f } = await db().from("loan_facility").select("agreement_number, currency_code, related_party(pic_emails)").eq("id", t.facility_id).single();
@@ -129,7 +129,7 @@ export async function sendManualReminder(fd: FormData) {
       const recipients = ["treasury@pama-demo.id", ...(party?.pic_emails ?? [])];
       await db().from("reminder_log").insert({
         rule_code: "R1", dedupe_key: `MANUAL|${t.id}|${Date.now()}|${n}`, facility_id: t.facility_id, entity_type: "TRANCHE", entity_id: t.id,
-        subject: `[LMS] Pengingat jatuh tempo ${t.last_period_end} — ${f!.agreement_number} tranche #${t.tranche_no}`,
+        subject: `[LMS] Pengingat jatuh tempo ${t.last_period_end} — ${f!.agreement_number} ${labels.get(t.id)}`,
         body: `Outstanding ${f!.currency_code} ${money(t.outstanding_principal)} jatuh tempo ${t.last_period_end}. Dikirim manual oleh ${s.user.full_name}.`,
         recipients, status: "SENT",
       });

@@ -22,6 +22,7 @@ export async function buildXlsx(opts: {
   columns: XCol[];
   rows: Record<string, unknown>[];
   totals?: string[]; // key kolom yang dijumlahkan
+  totalsBy?: string;
   printedBy: string;
   filters?: string;
   extraSheets?: { name: string; columns: XCol[]; rows: Record<string, unknown>[] }[];
@@ -36,7 +37,7 @@ export async function buildXlsx(opts: {
 
 function addSheet(
   wb: ExcelJS.Workbook, name: string, columns: XCol[], rows: Record<string, unknown>[],
-  opts: { title: string; subtitle?: string; totals?: string[]; printedBy: string; filters?: string },
+  opts: { title: string; subtitle?: string; totals?: string[]; totalsBy?: string; printedBy: string; filters?: string },
 ) {
   const ws = wb.addWorksheet(name.slice(0, 31), { views: [{ state: "frozen", ySplit: 6 }] });
   const navy = "FF0B3D91";
@@ -94,17 +95,23 @@ function addSheet(
   });
   const last = first + rows.length - 1;
   if (opts.totals?.length && rows.length) {
-    const tr = last + 1;
-    ws.getCell(tr, 1).value = "TOTAL";
-    columns.forEach((c, ci) => {
-      if (!opts.totals!.includes(c.key)) return;
-      const col = ws.getColumn(ci + 1).letter;
-      const cell = ws.getCell(tr, ci + 1);
-      cell.value = { formula: `SUM(${col}${first}:${col}${last})` }; // hanya baris data (AC-EX2)
-      cell.numFmt = "#,##0.00;[Red]-#,##0.00";
+    const groupAt = columns.findIndex((c) => c.key === opts.totalsBy);
+    const groups = groupAt < 0 ? [null] : [...new Set(rows.map((r) => String(r[columns[groupAt].key])))].sort().reverse();
+    groups.forEach((group, gi) => {
+      const tr = last + 1 + gi;
+      ws.getCell(tr, 1).value = group === null ? "TOTAL" : `TOTAL ${group}`;
+      columns.forEach((c, ci) => {
+        if (!opts.totals!.includes(c.key)) return;
+        const col = ws.getColumn(ci + 1).letter;
+        const cell = ws.getCell(tr, ci + 1);
+        const data = `${col}${first}:${col}${last}`;
+        const by = group === null ? "" : ws.getColumn(groupAt + 1).letter;
+        cell.value = { formula: group === null ? `SUM(${data})` : `SUMIF(${by}${first}:${by}${last},"${group}",${data})` }; // hanya baris data (AC-EX2)
+        cell.numFmt = "#,##0.00;[Red]-#,##0.00";
+      });
+      ws.getRow(tr).font = { bold: true };
+      ws.getRow(tr).eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8E8E8" } }));
     });
-    ws.getRow(tr).font = { bold: true };
-    ws.getRow(tr).eachCell((c) => (c.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8E8E8" } }));
   }
   ws.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow, column: columns.length } };
 }

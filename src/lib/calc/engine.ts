@@ -34,7 +34,7 @@ export type Tenor = "1M" | "3M" | "6M" | "1Y";
 export const BASE_MODE_LABEL: Record<BaseMode, string> = {
   FULL_DRAWDOWN: "Penarikan penuh",
   DRAWDOWN_NET: "Penarikan − pelunasan tengah periode",
-  TRANCHE_REMAINING: "Sisa tranche (awal periode − pelunasan tengah periode)",
+  TRANCHE_REMAINING: "Sisa penarikan (awal periode − pelunasan tengah periode)",
   SETTLEMENT_AMOUNT: "Pokok yang dilunasi",
   MANUAL_OVERRIDE: "Diisi manual",
 };
@@ -164,7 +164,7 @@ export function resolveInterestBase(ctx: BaseContext): { amount: string; mode: B
 function guard(base: Decimal) {
   if (base.isNegative()) {
     throw new Error(
-      `Basis bunga negatif (${fmt(base.toString())}). Total pelunasan melebihi outstanding tranche — periksa alokasi pelunasan.`,
+      `Basis bunga negatif (${fmt(base.toString())}). Total pelunasan melebihi outstanding penarikan — periksa alokasi pelunasan.`,
     );
   }
   return base;
@@ -196,7 +196,7 @@ export function calculate(input: CalcInput): CalcResult {
       value: input.rateBasedDate ? `Rate based ${input.rateBasedDate}` : "—",
     },
     { step: 3, label: "Benchmark", formula: "rate acuan", value: pct(bench) },
-    { step: 4, label: "Margin", formula: "snapshot tranche/fasilitas", value: pct(margin) },
+    { step: 4, label: "Margin", formula: "snapshot penarikan/fasilitas", value: pct(margin) },
     { step: 5, label: "Suku bunga efektif", formula: "benchmark + margin", value: pct(eff) },
     { step: 6, label: "Basis bunga", formula: input.baseFormula, value: base.toFixed(4) },
     {

@@ -60,9 +60,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {/* W1 Total Fasilitas + W2 Utilisasi */}
       <Card className="mb-5 p-6">
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Total Plafon" value={compact(d.plafond)} caption={`${d.activeCount} fasilitas aktif · ${ccy} ${money(d.plafond, 0)}`} icon={<Landmark size={20} />} tone="yellow" href="/intercompany/summarize" />
-          <StatCard label="Outstanding" value={compact(d.outstanding)} caption={`Pokok belum dilunasi · ${ccy} ${money(d.outstanding, 0)}`} icon={<Wallet size={20} />} tone="blue" href="/intercompany/summarize" />
-          <StatCard label="Undrawn" value={compact(d.undrawn)} caption={`Sisa jatah dapat ditarik · ${ccy} ${money(d.undrawn, 0)}`} icon={<Hourglass size={20} />} tone="purple" href="/intercompany/summarize" />
+          <StatCard label="Total Plafon" value={compact(d.plafond)} caption={`${d.activeCount} fasilitas aktif · ${ccy} ${money(d.plafond, 0)}`} icon={<Landmark size={20} />} tone="yellow" href="/intercompany/facilities?status=ACTIVE" />
+          <StatCard label="Outstanding" value={compact(d.outstanding)} caption={`Pokok belum dilunasi · ${ccy} ${money(d.outstanding, 0)}`} icon={<Wallet size={20} />} tone="blue" href="/intercompany/facilities?status=ACTIVE" />
+          <StatCard label="Undrawn" value={compact(d.undrawn)} caption={`Sisa jatah dapat ditarik · ${ccy} ${money(d.undrawn, 0)}`} icon={<Hourglass size={20} />} tone="purple" href="/intercompany/facilities?status=ACTIVE" />
           {sees.has("W2") ? (
             <StatCard label="Utilisasi" value={`${d.utilization.replace(".", ",")}%`} caption="Outstanding ÷ plafon" icon={<Gauge size={20} />} tone="green" />
           ) : (
@@ -84,7 +84,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <CardHead
               title={<span className="flex items-center gap-2">{d.overdue.length > 0 && <AlertTriangle size={18} className="text-pama-red" />} Overdue</span>}
               sub="Periode bunga berakhir tanpa pelunasan / rollover"
-              right={<Badge tone={d.overdue.length ? "red" : "green"}>{d.overdue.length ? `${d.overdue.length} tranche` : "Nihil"}</Badge>}
+              right={<Badge tone={d.overdue.length ? "red" : "green"}>{d.overdue.length ? `${d.overdue.length} penarikan` : "Nihil"}</Badge>}
             />
             <CardBody>
               {d.overdue.length === 0 ? (
@@ -95,7 +95,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                     <li key={o.agreement + o.trancheNo}>
                       <Link href={`/intercompany/facilities/${o.facilityId}?tab=kertas-kerja`} className="flex items-center justify-between gap-3 py-3 hover:text-pama-blue">
                         <span>
-                          <span className="font-semibold">{o.party}</span> <span className="text-muted">· {o.agreement} · tranche #{o.trancheNo}</span>
+                          <span className="font-semibold">{o.party}</span> <span className="text-muted">· {o.agreement} · {o.drawdownLabel}</span>
                           <span className="block text-[12.5px] text-pama-red">Jatuh tempo {date(o.dueDate)} · +{-o.days} hari</span>
                         </span>
                         <span className="num text-[14px] font-semibold">{money(o.outstanding)}</span>
@@ -112,7 +112,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       <div className="mt-5 grid gap-5 lg:grid-cols-2 xl:grid-cols-3">
         {sees.has("W4") && (
           <Card>
-            <CardHead title="Jatuh Tempo Mendatang" sub="Akhir periode bunga tranche terbuka" right={<CalendarClock className="text-pama-blue" size={22} />} />
+            <CardHead title="Jatuh Tempo Mendatang" sub="Akhir periode bunga penarikan terbuka" right={<CalendarClock className="text-pama-blue" size={22} />} />
             <CardBody>
               <div className="mb-4 grid grid-cols-3 gap-2 text-center">
                 {([["30 hari", d.due30], ["60 hari", d.due60], ["90 hari", d.due90]] as const).map(([l, b]) => (

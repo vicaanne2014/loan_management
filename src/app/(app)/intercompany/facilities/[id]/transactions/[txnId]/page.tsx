@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { CheckCircle2, FileText, RotateCcw, Trash2, Undo2, Upload } from "lucide-react";
 import { pageGuard, hasPerm } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
-import { getFacility, getTxn } from "@/lib/data/txn";
+import { drawdownLabelsFor, getFacility, getTxn } from "@/lib/data/txn";
 import { listAttachments } from "@/lib/attachments";
 import { BASE_MODE_LABEL, type BaseMode } from "@/lib/calc/engine";
 import { BENCHMARK_LABEL, date, dateTime, fileSize, money, pct, SOURCE_LABEL, TXN_TYPE_LABEL } from "@/lib/format";
@@ -28,7 +28,8 @@ export default async function TxnDetail({ params }: { params: Promise<{ id: stri
     listAttachments([txnId]),
     x.reversal_of_id ? db().from("loan_transaction").select("id, line_no").eq("id", x.reversal_of_id).maybeSingle() : db().from("loan_transaction").select("id, line_no").eq("reversal_of_id", txnId).maybeSingle(),
   ]);
-  const { data: tranche } = x.tranche_id ? await db().from("loan_tranche").select("tranche_no").eq("id", x.tranche_id).maybeSingle() : { data: null };
+  const labels = await drawdownLabelsFor([id]);
+  const ownDraw = x.tranche_id ? labels.get(x.tranche_id) : undefined;
   const who = new Map((users ?? []).map((u) => [u.id, u.full_name]));
   const canWrite = hasPerm(s, "transaction.write");
   const canPost = hasPerm(s, "transaction.post");
@@ -64,7 +65,7 @@ export default async function TxnDetail({ params }: { params: Promise<{ id: stri
                   description={own
                     ? <span className="text-pama-red">Transaksi ini Anda input/verifikasi sendiri — sistem akan menolak (pemisahan tugas, AM-15). Minta Treasury Manager lain memposting.</span>
                     : <>Setelah diposting, angka menjadi final dan memengaruhi posisi fasilitas. Koreksi hanya lewat reversal.
-                        {x.txn_type === "DRAWDOWN" && <b className="mt-2 block">Posting drawdown akan membuka tranche baru.</b>}</>}
+                        {x.txn_type === "DRAWDOWN" && <b className="mt-2 block">Posting drawdown akan mencatat penarikan baru.</b>}</>}
                   reason reasonRequired={false} reasonLabel="Catatan (opsional)" action={postTxn} hidden={hidden} confirmLabel="Posting" />
               </>
             )}
@@ -109,7 +110,7 @@ export default async function TxnDetail({ params }: { params: Promise<{ id: stri
                   <Field label="Fasilitas">{f.agreement_number} · {f.short_name ?? f.party_name}</Field>
                   <Field label="Baris kertas kerja">{x.line_no}</Field>
                   <Field label="Jenis">{TXN_TYPE_LABEL[x.txn_type]} {x.is_period_row && <Badge tone="blue">baris periode</Badge>}</Field>
-                  <Field label="Tranche">{tranche ? `#${tranche.tranche_no}` : "Terbentuk saat drawdown diposting"}</Field>
+                  <Field label="Penarikan">{ownDraw ?? "Tercatat saat drawdown diposting"}</Field>
                   <Field label="Notice Date">{date(x.notice_date)}</Field>
                   <Field label="Disbursement Date">{date(x.disbursement_date)}</Field>
                   <Field label="Days (input)">{x.days} hari</Field>
@@ -137,14 +138,14 @@ export default async function TxnDetail({ params }: { params: Promise<{ id: stri
               </CardBody>
             </Card>
             <Card>
-              <CardHead title="Alokasi ke Tranche" sub="Satu pembayaran dapat melunasi lebih dari satu tranche (AM-12)" />
+              <CardHead title="Alokasi Pelunasan" sub="Satu pembayaran dapat melunasi lebih dari satu penarikan (AM-12)" />
               <CardBody>
                 {(allocs ?? []).length ? (
-                  <table className="tbl"><thead><tr><th>Tranche</th><th className="r">Pokok dialokasikan</th></tr></thead>
-                    <tbody>{(allocs as unknown as { principal_amount: string; loan_tranche: { tranche_no: number } }[]).map((a, i) => (
-                      <tr key={i}><td>#{a.loan_tranche.tranche_no}</td><td className="r">{money(a.principal_amount)}</td></tr>
+                  <table className="tbl"><thead><tr><th>Penarikan</th><th className="r">Pokok dialokasikan</th></tr></thead>
+                    <tbody>{(allocs as unknown as { principal_amount: string; loan_tranche: { id: string } }[]).map((a, i) => (
+                      <tr key={i}><td>{labels.get(a.loan_tranche.id)}</td><td className="r">{money(a.principal_amount)}</td></tr>
                     ))}</tbody></table>
-                ) : <p className="text-[13.5px] text-muted">{x.txn_type === "DRAWDOWN" ? "Drawdown membuka tranche; tidak ada alokasi pelunasan." : "Tidak ada pelunasan pokok pada baris ini."}</p>}
+                ) : <p className="text-[13.5px] text-muted">{x.txn_type === "DRAWDOWN" ? "Drawdown adalah penarikan; tidak ada alokasi pelunasan." : "Tidak ada pelunasan pokok pada baris ini."}</p>}
               </CardBody>
             </Card>
             <Card>

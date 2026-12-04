@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { pageGuard } from "@/lib/session";
 import { getFacility, listTranches } from "@/lib/data/txn";
 import { today } from "@/lib/today";
+import { drawdownLabels } from "@/lib/drawdown-label";
 import { PageHeader } from "@/components/ui";
 import { TxnForm } from "./txn-form";
 
@@ -16,7 +17,9 @@ export default async function NewTxnPage({ params, searchParams }: { params: Pro
   if (!f) notFound();
   const expired = f.status === "EXPIRED";
   if (f.status !== "ACTIVE" && !expired) redirect(`/intercompany/facilities/${id}?err=${encodeURIComponent("Transaksi hanya dapat dicatat pada fasilitas Aktif atau Kadaluarsa.")}`);
-  const tranches = (await listTranches(id)).filter((t) => t.status === "OPEN");
+  const draws = await listTranches(id);
+  const labels = drawdownLabels(draws);
+  const tranches = draws.filter((t) => t.status === "OPEN");
   return (
     <>
       <PageHeader
@@ -26,7 +29,7 @@ export default async function NewTxnPage({ params, searchParams }: { params: Pro
       />
       <TxnForm
         facility={{ id: f.id, agreement: f.agreement_number, ccy: f.currency_code, period: f.interest_period_months, undrawn: f.undrawn_amount, benchmark: f.benchmark_type }}
-        tranches={tranches.map((t) => ({ id: t.id, no: t.tranche_no, outstanding: t.outstanding_principal, periodStart: t.last_period_start, periodEnd: t.last_period_end, margin: t.margin_rate }))}
+        tranches={tranches.map((t) => ({ id: t.id, label: labels.get(t.id)!, no: t.tranche_no, outstanding: t.outstanding_principal, periodStart: t.last_period_start, periodEnd: t.last_period_end, margin: t.margin_rate }))}
         todayIso={today()}
         initialType={(sp.type as "DRAWDOWN") ?? (expired ? "ROLLOVER" : "DRAWDOWN")}
         initialTranche={sp.tranche}

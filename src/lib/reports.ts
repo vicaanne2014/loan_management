@@ -2,6 +2,7 @@ import "server-only";
 import Decimal from "decimal.js";
 import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, TRANCHE_COLS, TXN_COLS, type Facility, type Tranche, type Txn } from "@/lib/data/cols";
+import { drawdownLabelsFor } from "@/lib/data/txn";
 import type { XCol } from "@/lib/excel";
 import { today } from "@/lib/today";
 import { daysBetween } from "@/lib/calc/engine";
@@ -57,7 +58,7 @@ export const REPORTS: ReportDef[] = [
         start: x.start_date, end: x.end_date, amend: x.current_amendment_no, status: x.status,
       }));
       return {
-        note: "FORMAT FINAL MENUNGGU OQ-10 — versi draft disusun dari kolom Ringkasan Fasilitas. Minta contoh Treasury Report existing saat UAT.",
+        note: "FORMAT FINAL MENUNGGU OQ-10 — versi draft disusun dari kolom daftar Fasilitas. Minta contoh Treasury Report existing saat UAT.",
         columns: [
           { header: "Related Party", key: "party", width: 32 }, { header: "BP Number", key: "sap", width: 13 }, { header: "Tipe", key: "ptype" },
           { header: "Agreement", key: "agreement", width: 18 }, { header: "Jenis", key: "type" }, { header: "Mata Uang", key: "ccy", width: 9 },
@@ -81,7 +82,7 @@ export const REPORTS: ReportDef[] = [
       });
       return {
         columns: wpColumns(),
-        rows: list.filter((t) => t.status !== "REVERSED" && t.txn_type !== "REVERSAL").map(wpRow),
+        rows: await wpRowsWithLabels(list.filter((t) => t.status !== "REVERSED" && t.txn_type !== "REVERSAL")),
         totals: ["drawdown", "principal", "interest", "wht", "total"],
         note: "Baris REVERSED dan pembaliknya dikecualikan (saling meniadakan). Formula SUM hanya menyapu baris data.",
       };
@@ -136,22 +137,23 @@ export const REPORTS: ReportDef[] = [
     },
   },
   {
-    id: "RPT-05", name: "Aging Outstanding Report", desc: "Outstanding tranche dikelompokkan berdasarkan umur sejak jatuh tempo periode terakhir.",
+    id: "RPT-05", name: "Aging Outstanding Report", desc: "Outstanding tiap penarikan dikelompokkan berdasarkan umur sejak jatuh tempo periode terakhir.",
     formats: ["xlsx"], audience: "Treasury Manager", category: "Risiko", source: "turunan", filters: ["asOf", "party", "ccy"],
     run: async (f) => {
       const asOf = f.asOf || today();
       const fac = new Map((await facilities(f)).map((x) => [x.id, x]));
       const { data } = await db().from("v_tranche_position").select(TRANCHE_COLS).eq("status", "OPEN");
+      const labels = await drawdownLabelsFor([...fac.keys()]);
       const rows = ((data ?? []) as unknown as Tranche[]).filter((t) => fac.has(t.facility_id)).map((t) => {
         const fx = fac.get(t.facility_id)!;
         const age = t.last_period_end ? daysBetween(t.last_period_end, asOf) : 0;
         const bucket = age <= 0 ? "Belum jatuh tempo" : age <= 30 ? "1–30 hari" : age <= 60 ? "31–60 hari" : age <= 90 ? "61–90 hari" : "> 90 hari";
-        return { party: fx.party_name, agreement: fx.agreement_number, tranche: t.tranche_no, disb: t.disbursement_date, due: t.last_period_end, ccy: fx.currency_code,
+        return { party: fx.party_name, agreement: fx.agreement_number, tranche: labels.get(t.id), disb: t.disbursement_date, due: t.last_period_end, ccy: fx.currency_code,
           outstanding: t.outstanding_principal, age: Math.max(0, age), bucket };
       });
       return {
         columns: [
-          { header: "Related Party", key: "party", width: 28 }, { header: "Agreement", key: "agreement" }, { header: "Tranche", key: "tranche", type: "int" },
+          { header: "Related Party", key: "party", width: 28 }, { header: "Agreement", key: "agreement" }, { header: "Penarikan", key: "tranche", width: 28 },
           { header: "Pencairan", key: "disb", type: "date" }, { header: "Jatuh tempo periode", key: "due", type: "date" }, { header: "Mata Uang", key: "ccy" },
           { header: "Outstanding pokok", key: "outstanding", type: MONEY, width: 20 }, { header: "Umur (hari)", key: "age", type: "int" }, { header: "Bucket", key: "bucket", width: 18 },
         ],
@@ -191,7 +193,7 @@ export const REPORTS: ReportDef[] = [
       columns: [
         { header: "Related Party", key: "party", width: 28 }, { header: "Agreement", key: "agreement" }, { header: "Jenis", key: "type" }, { header: "Mata Uang", key: "ccy" },
         { header: "Plafon", key: "plafond", type: MONEY, width: 18 }, { header: "Outstanding", key: "outstanding", type: MONEY, width: 18 }, { header: "Undrawn", key: "undrawn", type: MONEY, width: 18 },
-        { header: "Utilisasi", key: "util", type: "pct" }, { header: "Total penarikan", key: "drawn", type: MONEY, width: 18 }, { header: "Tranche terbuka", key: "open", type: "int" },
+        { header: "Utilisasi", key: "util", type: "pct" }, { header: "Total penarikan", key: "drawn", type: MONEY, width: 18 }, { header: "Penarikan terbuka", key: "open", type: "int" },
         { header: "Sisa umur (hari)", key: "days", type: "int" },
       ],
       rows: (await facilities({ ...f, status: "ACTIVE" })).map((x) => ({
@@ -377,7 +379,7 @@ export const REPORTS: ReportDef[] = [
 
 export function wpColumns(): XCol[] {
   return [
-    { header: "Ln", key: "line", type: "int", width: 6 }, { header: "Tranche", key: "tranche", width: 9 }, { header: "Jenis", key: "type", width: 14 },
+    { header: "Ln", key: "line", type: "int", width: 6 }, { header: "Penarikan", key: "tranche", width: 28 }, { header: "Jenis", key: "type", width: 14 },
     { header: "Notice Date", key: "notice", type: "date" }, { header: "Disbursement Date", key: "disb", type: "date" }, { header: "Due Date", key: "due", type: "date" },
     { header: "Drawdown Loan", key: "drawdown", type: "money", width: 18 },
     { header: "Principal", key: "principal", type: "money", width: 18, group: "Settlement" },
@@ -391,9 +393,14 @@ export function wpColumns(): XCol[] {
   ];
 }
 
-export function wpRow(t: Txn & { tranche_no?: number }): Record<string, unknown> {
+async function wpRowsWithLabels(list: Txn[]) {
+  const labels = await drawdownLabelsFor(list.map((t) => t.facility_id));
+  return list.map((t) => wpRow({ ...t, drawdown_label: t.tranche_id ? labels.get(t.tranche_id) : undefined }));
+}
+
+export function wpRow(t: Txn & { drawdown_label?: string }): Record<string, unknown> {
   return {
-    line: t.line_no, tranche: t.tranche_no ? `#${t.tranche_no}` : "", type: TXN_TYPE_LABEL[t.txn_type], notice: t.notice_date, disb: t.disbursement_date, due: t.due_date,
+    line: t.line_no, tranche: t.drawdown_label ?? "", type: TXN_TYPE_LABEL[t.txn_type], notice: t.notice_date, disb: t.disbursement_date, due: t.due_date,
     drawdown: D(t.drawdown_amount).isZero() ? "" : t.drawdown_amount, principal: D(t.settlement_principal).isZero() ? "" : t.settlement_principal,
     interest: t.interest_amount, wht: t.wht_amount, total: t.total_settlement, bench: t.benchmark_rate, eff: t.effective_rate, days: t.days, rbd: t.rate_based_date,
     base: t.interest_base_amount, ref: t.external_ref ?? "", status: t.status,

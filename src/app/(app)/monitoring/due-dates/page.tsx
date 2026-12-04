@@ -6,6 +6,7 @@ import { pageGuard } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, TRANCHE_COLS, TXN_COLS, type Facility, type Tranche, type Txn } from "@/lib/data/cols";
 import { today } from "@/lib/today";
+import { drawdownLabelsFor } from "@/lib/data/txn";
 import { daysBetween } from "@/lib/calc/engine";
 import { loadCashInputs } from "@/lib/data/bank-cash-load";
 import { bankDueItems, type BankDueKind } from "@/lib/data/bank-cash-overview";
@@ -42,14 +43,15 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
   ]);
   const fMap = new Map(((facs.data ?? []) as unknown as Facility[]).map((f) => [f.id, f]));
   const remindedKeys = new Set((reminded.data ?? []).map((r) => r.dedupe_key.split("|").slice(1).join("|")));
+  const labels = await drawdownLabelsFor(((trs.data ?? []) as unknown as Tranche[]).map((x) => x.facility_id));
   const items: Item[] = [];
   for (const tr of (trs.data ?? []) as unknown as Tranche[]) {
     const f = fMap.get(tr.facility_id);
     if (!f || !tr.last_period_end) continue;
     items.push({
-      key: tr.id, kind: "Intercompany", ref: `${f.agreement_number} #${tr.tranche_no}`, party: f.short_name ?? f.party_name,
+      key: tr.id, kind: "Intercompany", ref: `${f.agreement_number} · ${labels.get(tr.id)}`, party: f.short_name ?? f.party_name,
       what: "Outstanding pokok + bunga periode", due: tr.last_period_end, days: daysBetween(t, tr.last_period_end),
-      amount: tr.outstanding_principal, ccy: f.currency_code, href: `/intercompany/facilities/${f.id}?tab=tranche`, trancheId: tr.id,
+      amount: tr.outstanding_principal, ccy: f.currency_code, href: `/intercompany/facilities/${f.id}?tab=kertas-kerja`, trancheId: tr.id,
       reminded: [...remindedKeys].some((k) => k.startsWith(`${tr.id}|`) || k.includes(`|T${tr.tranche_no}|`)),
     });
   }

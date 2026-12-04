@@ -4,7 +4,7 @@ import { db, must } from "@/lib/supabase/server";
 import type { Session } from "@/lib/session";
 import { today } from "@/lib/today";
 import { addDays, addMonths, daysBetween, suggestDays } from "@/lib/calc/engine";
-import { createTransaction, logApproval } from "@/lib/data/txn";
+import { createTransaction, drawdownLabelsFor, logApproval } from "@/lib/data/txn";
 import { getConfigs } from "@/lib/data/config";
 import { FACILITY_COLS, TRANCHE_COLS, type Facility, type Tranche } from "@/lib/data/cols";
 import { money } from "@/lib/format";
@@ -168,18 +168,18 @@ async function syncSapSettlement(actor: Actor): Promise<JobResult> {
       if (dup) continue;
       const { data: f } = await db().from("loan_facility").select("id").eq("agreement_number", c.agreement_number).eq("is_deleted", false).maybeSingle();
       if (!f) { skipped.push(`${c.clearing_number} (agreement ${c.agreement_number} tidak ada)`); continue; }
-      // tranche: yang paling lama & masih punya sisa ≥ nilai clearing (penentuan tranche perlu diperiksa manusia)
-      const trs = must(await db().from("v_tranche_position").select(TRANCHE_COLS).eq("facility_id", f.id).eq("status", "OPEN").order("tranche_no"), "tranche") as unknown as Tranche[];
+      const trs = must(await db().from("v_tranche_position").select(TRANCHE_COLS).eq("facility_id", f.id).eq("status", "OPEN").order("tranche_no"), "penarikan") as unknown as Tranche[];
       const tr = trs.find((t) => new Decimal(t.outstanding_principal).gte(c.amount)) ?? trs[0];
-      if (!tr) { skipped.push(`${c.clearing_number} (tidak ada tranche terbuka)`); continue; }
+      if (!tr) { skipped.push(`${c.clearing_number} (tidak ada penarikan terbuka)`); continue; }
       const start = tr.last_period_start ?? tr.disbursement_date;
+      const label = (await drawdownLabelsFor([f.id])).get(tr.id) ?? "Penarikan";
       try {
         await createTransaction(actor, {
           facilityId: f.id, txnType: "SETTLEMENT", trancheId: tr.id, disbursementDate: start,
           days: Math.max(0, daysBetween(start, c.document_date)), settlementPrincipal: c.amount, isPeriodRow: false,
         }, {
           sourceFlag: "AUTO_SAP", externalRef: c.clearing_number, noticeDate: c.document_date,
-          remarks: `Ditarik dari SAP — tranche #${tr.tranche_no} dipilih otomatis (tertua dengan sisa cukup). Periksa sebelum verifikasi.`,
+          remarks: `Ditarik dari SAP — ${label} dipilih otomatis (tertua dengan sisa cukup). Periksa sebelum verifikasi.`,
         });
         created.push(c.clearing_number);
       } catch (e) {
@@ -242,7 +242,8 @@ async function reminderDispatch(actor: Actor): Promise<JobResult> {
   const t = today();
   const rules = new Map(must(await db().from("reminder_rule").select("*").eq("is_active", true), "aturan").map((r) => [r.code, r]));
   const facs = must(await db().from("v_facility_position").select(FACILITY_COLS).eq("status", "ACTIVE"), "fasilitas") as unknown as Facility[];
-  const trs = must(await db().from("v_tranche_position").select(TRANCHE_COLS).eq("status", "OPEN"), "tranche") as unknown as Tranche[];
+  const trs = must(await db().from("v_tranche_position").select(TRANCHE_COLS).eq("status", "OPEN"), "penarikan") as unknown as Tranche[];
+  const labels = await drawdownLabelsFor(trs.map((x) => x.facility_id));
   const parties = new Map(must(await db().from("related_party").select("id, pic_emails"), "party").map((p) => [p.id, p.pic_emails as string[]]));
   const pama = ["treasury@pama-demo.id"];
   const msgs: { code: string; key: string; fac: Facility; subject: string; body: string }[] = [];
@@ -259,20 +260,21 @@ async function reminderDispatch(actor: Actor): Promise<JobResult> {
     const f = facs.find((x) => x.id === tr.facility_id);
     if (!f || !tr.last_period_end) continue;
     const d = daysBetween(t, tr.last_period_end);
+    const label = labels.get(tr.id) ?? "Penarikan";
     const r1 = rules.get("R1"), r3 = rules.get("R3"), r6 = rules.get("R6");
     if (r1 && d >= r1.lead_days_min && d <= (r1.lead_days_max ?? r1.lead_days_min)) {
       msgs.push({ code: "R1", key: `R1|${tr.id}|${tr.last_period_end}`, fac: f,
         subject: `[LMS] Outstanding jatuh tempo ${tr.last_period_end} — ${f.agreement_number}`,
-        body: `Outstanding tranche #${tr.tranche_no} ${f.currency_code} ${money(tr.outstanding_principal)} jatuh tempo ${tr.last_period_end}.` });
+        body: `Outstanding ${label} ${f.currency_code} ${money(tr.outstanding_principal)} jatuh tempo ${tr.last_period_end}.` });
     }
     if (r3 && d >= 0 && d <= r3.lead_days_min) {
       msgs.push({ code: "R3", key: `R3|${tr.id}|${tr.last_period_end}`, fac: f,
         subject: `[LMS] Bunga jatuh tempo ${tr.last_period_end} — ${f.agreement_number}`,
-        body: `Bunga tranche #${tr.tranche_no} periode ${tr.last_period_start} – ${tr.last_period_end} jatuh tempo. Draft tagihan dibuat otomatis.` });
+        body: `Bunga ${label} periode ${tr.last_period_start} – ${tr.last_period_end} jatuh tempo. Draft tagihan dibuat otomatis.` });
     }
     if (r6 && d < 0) {
       msgs.push({ code: "R6", key: `R6|${tr.id}|${tr.last_period_end}`, fac: f,
-        subject: `[LMS] Overdue — tranche #${tr.tranche_no} ${f.agreement_number}`,
+        subject: `[LMS] Overdue — ${label} ${f.agreement_number}`,
         body: `Periode bunga berakhir ${tr.last_period_end} (${-d} hari lalu) tanpa pelunasan/rollover tercatat.` });
     }
   }
@@ -299,24 +301,25 @@ const ROLLOVER_WARNING = "Peringatan:";
 export async function rolloverTranche(actor: Actor, trancheId: string): Promise<string> {
   const { data: trRaw } = await db().from("v_tranche_position").select(TRANCHE_COLS).eq("id", trancheId).maybeSingle();
   const tr = trRaw as unknown as Tranche | null;
-  if (!tr || tr.status !== "OPEN" || !tr.last_period_end) throw new Error("Tranche tidak terbuka atau belum punya baris periode.");
+  if (!tr || tr.status !== "OPEN" || !tr.last_period_end) throw new Error("Penarikan tidak terbuka atau belum punya baris periode.");
   const { data: f } = await db().from("loan_facility").select("interest_period_months, end_date").eq("id", tr.facility_id).single();
   const start = tr.last_period_end;
+  const label = (await drawdownLabelsFor([tr.facility_id])).get(tr.id) ?? "Penarikan";
   const days = daysBetween(start, addMonths(start, f!.interest_period_months));
   await createTransaction(actor, {
     facilityId: tr.facility_id, txnType: "ROLLOVER", trancheId: tr.id, disbursementDate: start, days,
   }, {
     sourceFlag: "SYSTEM", precedingTransactionId: tr.last_period_transaction_id,
-    remarks: `Rollover bunga tranche #${tr.tranche_no}: pokok belum dilunasi, dibungakan kembali ${days} hari. Tidak ada penalti.`,
+    remarks: `Rollover bunga ${label}: pokok belum dilunasi, dibungakan kembali ${days} hari. Tidak ada penalti.`,
   });
   const periodEnd = addDays(start, days);
   const warning = periodEnd > f!.end_date ? ` ${ROLLOVER_WARNING} periode berakhir ${periodEnd}, melewati akhir fasilitas ${f!.end_date}.` : "";
-  return `Baris rollover tranche #${tr.tranche_no} (${start} + ${days} hari) dibuat sebagai DRAFT.${warning}`;
+  return `Baris rollover ${label} (${start} + ${days} hari) dibuat sebagai DRAFT.${warning}`;
 }
 
 async function rolloverJob(actor: Actor): Promise<JobResult> {
   const t = today();
-  const trs = must(await db().from("v_tranche_position").select(TRANCHE_COLS).eq("status", "OPEN").lte("last_period_end", t).gte("last_period_end", addDays(t, -30)), "tranche") as unknown as Tranche[];
+  const trs = must(await db().from("v_tranche_position").select(TRANCHE_COLS).eq("status", "OPEN").lte("last_period_end", t).gte("last_period_end", addDays(t, -30)), "penarikan") as unknown as Tranche[];
   const done: string[] = [];
   const fail: string[] = [];
   for (const tr of trs) {
@@ -324,7 +327,7 @@ async function rolloverJob(actor: Actor): Promise<JobResult> {
     try { done.push(await rolloverTranche(actor, tr.id)); } catch (e) { fail.push(e instanceof Error ? e.message : String(e)); }
   }
   const warned = done.filter((m) => m.includes(ROLLOVER_WARNING));
-  return { message: `${done.length} rollover dibuat (tranche overdue ≤ 30 hari)` + (warned.length ? ` · ${warned.join(" ")}` : "") + (fail.length ? ` · gagal: ${fail.join("; ")}` : ""), records: done.length };
+  return { message: `${done.length} rollover dibuat (penarikan overdue ≤ 30 hari)` + (warned.length ? ` · ${warned.join(" ")}` : "") + (fail.length ? ` · gagal: ${fail.join("; ")}` : ""), records: done.length };
 }
 
 async function facilityExpiry(): Promise<JobResult> {

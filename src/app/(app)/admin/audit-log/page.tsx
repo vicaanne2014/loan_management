@@ -9,7 +9,7 @@ import { FilterSelect } from "@/components/ui/client";
 
 export const metadata: Metadata = { title: "Jejak Audit" };
 const PAGE = 50;
-const HIDE = new Set(["updated_at", "updated_by", "calc_trace"]);
+const HIDE = new Set(["updated_at", "updated_by", "calc_trace", "tranche_id"]);
 
 export default async function AuditLog({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await pageGuard("audit.read");
@@ -65,7 +65,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
                           const c = v as { old: unknown; new: unknown };
                           return <li key={k}><span className="font-mono text-[11.5px] text-muted">{k}</span>: <s className="text-muted">{fmt(c?.old)}</s> → <b>{fmt(c?.new)}</b></li>;
                         })}{entries.length > 6 && <li className="text-muted">+{entries.length - 6} kolom lain</li>}</ul>
-                      ) : <span className="line-clamp-2 break-all font-mono text-[11.5px] text-ink-2">{JSON.stringify(ch).slice(0, 300)}</span>}
+                      ) : <span className="line-clamp-2 break-all font-mono text-[11.5px] text-ink-2">{JSON.stringify(ch, (k, v) => k === "tranche_id" ? undefined : v).slice(0, 300)}</span>}
                     </td>
                   </tr>
                 );

@@ -98,12 +98,17 @@ export function createFakeDb(seed: Record<string, Row[]> = {}) {
         return q;
       },
       eq: (c: string, v: unknown) => add((r) => r[c] === v),
+      or: (expression: string) => {
+        const parts = expression.split(",").map((part) => /^(\w+)\.ilike\.%(.*)%$/.exec(part)).filter((m) => m !== null);
+        return add((r) => parts.some((m) => String(r[m[1]] ?? "").toLowerCase().includes(m[2].toLowerCase())));
+      },
       neq: (c: string, v: unknown) => add((r) => r[c] !== v),
       in: (c: string, v: unknown[]) => add((r) => v.includes(r[c])),
       is: (c: string, v: unknown) => add((r) => (r[c] ?? null) === v),
       lte: (c: string, v: string) => add((r) => String(r[c]) <= v),
       gte: (c: string, v: string) => add((r) => String(r[c]) >= v),
       lt: (c: string, v: string) => add((r) => String(r[c]) < v),
+      gt: (c: string, v: number) => add((r) => Number(r[c]) > v),
       not: (c: string) => add((r) => (r[c] ?? null) !== null),
       order: (col: string, o?: { ascending?: boolean }) => {
         orders.push({ col, asc: o?.ascending ?? true });

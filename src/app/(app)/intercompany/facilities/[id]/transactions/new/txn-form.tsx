@@ -9,7 +9,7 @@ import { money, pct } from "@/lib/format";
 import { CalcTape } from "@/components/calc-tape";
 import { createTxnAction } from "../../../../actions";
 
-type Tr = { id: string; no: number; outstanding: string; periodStart: string | null; periodEnd: string | null; margin: string };
+type Tr = { id: string; label?: string; no: number; outstanding: string; periodStart: string | null; periodEnd: string | null; margin: string };
 type Preview = {
   ok: boolean; errors: string[]; warnings: string[];
   facility?: { available: string };
@@ -21,7 +21,7 @@ type Preview = {
 };
 
 const TYPES = [
-  { v: "DRAWDOWN", l: "Drawdown", d: "Penarikan dana — membuka tranche baru" },
+  { v: "DRAWDOWN", l: "Drawdown", d: "Penarikan dana baru" },
   { v: "SETTLEMENT", l: "Settlement", d: "Pelunasan pokok (+ bunga bagiannya)" },
   { v: "INTEREST", l: "Bunga periode", d: "Bunga satu periode tanpa pelunasan pokok" },
   { v: "ROLLOVER", l: "Rollover", d: "Pokok belum lunas dibungakan kembali — tanpa penalti" },
@@ -105,9 +105,9 @@ export function TxnForm({ facility, tranches, todayIso, initialType, initialTran
 
         {type !== "DRAWDOWN" && (
           <div className="mb-5">
-            <Label required hint="setiap pelunasan/bunga wajib menunjuk tranche (AM-12)">Tranche</Label>
+            <Label required hint="setiap pelunasan/bunga wajib menunjuk penarikan (AM-12)">Penarikan</Label>
             <select name="tranche_id" value={trancheId} onChange={(e) => { setTrancheId(e.target.value); applyDefaults(type, e.target.value); }} className={inputCls}>
-              {tranches.map((t) => <option key={t.id} value={t.id}>#{t.no} — sisa {money(t.outstanding, 0)} · margin awal {pct(t.margin, 2)} · periode {t.periodStart ?? "—"} s.d. {t.periodEnd ?? "—"}</option>)}
+              {tranches.map((t) => <option key={t.id} value={t.id}>{t.label ?? `Penarikan ${t.no}`} — sisa {money(t.outstanding, 0)} · margin awal {pct(t.margin, 2)} · periode {t.periodStart ?? "—"} s.d. {t.periodEnd ?? "—"}</option>)}
             </select>
           </div>
         )}

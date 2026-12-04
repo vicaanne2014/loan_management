@@ -5,9 +5,11 @@ import { db } from "@/lib/supabase/server";
 import { buildXlsx, xlsxResponse, type XCol } from "@/lib/excel";
 import { FACILITY_COLS, RATE_COLS, type Facility } from "@/lib/data/cols";
 import { listTranches, listTransactions } from "@/lib/data/txn";
+import { drawdownLabels } from "@/lib/drawdown-label";
 import { reportById, wpColumns, wpRow } from "@/lib/reports";
 import { FACILITY_TYPE_LABEL, PARTY_TYPE_LABEL, SEGMENT_LABEL } from "@/lib/format";
 import { today } from "@/lib/today";
+import { loadOutsideRows, showsOutsideRows } from "@/app/(app)/intercompany/summarize/outside";
 
 /** Seluruh ekspor Excel: /api/export/<jenis>[/<id>]?<filter>. Permission diperiksa per jenis (AM-16). */
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] }> }) {
@@ -70,8 +72,19 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] 
         if (sp.ccy) q = q.eq("currency_code", sp.ccy);
         if (sp.ftype) q = q.eq("facility_type", sp.ftype);
         if (sp.ptype) q = q.eq("party_type", sp.ptype);
+        if (sp.segment) q = q.eq("segment", sp.segment);
+        if (sp.party) q = q.eq("related_party_id", sp.party);
+        if (sp.closable) q = q.eq("status", "ACTIVE").eq("outstanding_amount", 0).gt("total_drawn_amount", 0);
+        if (sp.q) q = q.or(`party_name.ilike.%${sp.q}%,agreement_number.ilike.%${sp.q}%,short_name.ilike.%${sp.q}%`);
         const { data } = await q.order("agreement_number");
-        const rows = ((data ?? []) as unknown as Facility[]).map((f) => ({ ...f, type_l: FACILITY_TYPE_LABEL[f.facility_type] }));
+        const outside = showsOutsideRows(sp) ? await loadOutsideRows(s.role!, { ccy: sp.ccy, q: sp.q }, stamp) : [];
+        const rows = [
+          ...((data ?? []) as unknown as Facility[]).map((f) => ({ ...f, type_l: FACILITY_TYPE_LABEL[f.facility_type] })),
+          ...outside.map((x) => ({
+            party_name: `${x.lender} → ${x.borrower}`, type_l: "Di luar PAMA", currency_code: x.currency, plafond_amount: x.plafond,
+            outstanding_amount: x.outstanding, undrawn_amount: x.undrawn, utilization_pct: x.utilization, end_date: x.maturity, status: "ACTIVE",
+          })),
+        ];
         const cols: XCol[] = [
           { header: "Related Party", key: "party_name", width: 32 }, { header: "BP Number", key: "sap_party_number", width: 13 }, { header: "Agreement", key: "agreement_number", width: 18 },
           { header: "Jenis", key: "type_l" }, { header: "Mata Uang", key: "currency_code" }, { header: "Plafon", key: "plafond_amount", type: "money", width: 20 },
@@ -79,23 +92,23 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] 
           { header: "Utilisasi", key: "utilization_pct", type: "pct" }, { header: "Margin", key: "margin_rate", type: "rate" }, { header: "Mulai", key: "start_date", type: "date" },
           { header: "Akhir", key: "end_date", type: "date" }, { header: "Amandemen", key: "current_amendment_no", type: "int" }, { header: "Status", key: "status" },
         ];
-        return xlsxResponse(await buildXlsx({ title: kind === "summarize" ? "Summarize Intercoy Loan" : "Daftar Fasilitas Intercompany", columns: cols, rows, totals: ["plafond_amount", "outstanding_amount", "undrawn_amount"], printedBy: by, filters: JSON.stringify(sp) }), `${kind}-${stamp}.xlsx`);
+        return xlsxResponse(await buildXlsx({ title: kind === "summarize" ? "Summarize Intercoy Loan" : "Daftar Fasilitas Intercompany", columns: cols, rows, totals: ["plafond_amount", "outstanding_amount", "undrawn_amount"], totalsBy: "currency_code", printedBy: by, filters: JSON.stringify(sp) }), `${kind}-${stamp}.xlsx`);
       }
       case "working-paper": {
         need("transaction.read");
         const { data: f } = await db().from("v_facility_position").select(FACILITY_COLS).eq("id", id).single();
         const fac = f as unknown as Facility;
         const [trs, tx] = await Promise.all([listTranches(id), listTransactions(id)]);
-        const no = new Map(trs.map((t) => [t.id, t.tranche_no]));
+        const labels = drawdownLabels(trs);
         const live = tx.filter((t) => t.status !== "REVERSED" && t.txn_type !== "REVERSAL");
-        const rows = live.map((t) => wpRow({ ...t, tranche_no: t.tranche_id ? no.get(t.tranche_id) : undefined }));
-        const trCols: XCol[] = [{ header: "Tranche", key: "tranche_no", type: "int" }, { header: "Pencairan", key: "disbursement_date", type: "date" }, { header: "Drawdown", key: "drawdown_amount", type: "money", width: 18 },
+        const rows = live.map((t) => wpRow({ ...t, drawdown_label: t.tranche_id ? labels.get(t.tranche_id) : undefined }));
+        const trCols: XCol[] = [{ header: "Penarikan", key: "label", width: 28 }, { header: "Pencairan", key: "disbursement_date", type: "date" }, { header: "Drawdown", key: "drawdown_amount", type: "money", width: 18 },
           { header: "Dilunasi", key: "settled_principal", type: "money", width: 18 }, { header: "Outstanding", key: "outstanding_principal", type: "money", width: 18 }, { header: "Margin", key: "margin_rate", type: "rate" }, { header: "Status", key: "status" }];
         return xlsxResponse(await buildXlsx({
           title: `Working Paper ${fac.agreement_number} — ${fac.party_name}`,
           subtitle: `Plafon ${fac.currency_code} ${fac.plafond_amount} · Outstanding ${fac.outstanding_amount} · Undrawn ${fac.undrawn_amount}`,
           sheet: "Kertas Kerja", columns: wpColumns(), rows, totals: ["drawdown", "principal", "interest", "wht", "total"], printedBy: by,
-          extraSheets: [{ name: "Tranche", columns: trCols, rows: trs as unknown as Record<string, unknown>[] }],
+          extraSheets: [{ name: "Penarikan", columns: trCols, rows: trs.map((t) => ({ ...t, label: labels.get(t.id) })) }],
         }), `working-paper-${fac.agreement_number}-${stamp}.xlsx`);
       }
       case "external-template": {

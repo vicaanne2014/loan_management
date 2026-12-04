@@ -45,7 +45,7 @@ const hrefs = (role: Role) => menuFor(role).flatMap((g) => (g.href ? [g.href] : 
 const group = (role: Role, key: string) => menuFor(role).find((g) => g.key === key)?.items?.map((i) => i.label) ?? [];
 
 const EVERYONE = [
-  "/dashboard", "/master/related-parties", "/master/reference-rates", "/intercompany/summarize", "/intercompany/facilities",
+  "/dashboard", "/master/related-parties", "/master/reference-rates", "/intercompany/facilities",
   "/bank-loans/cash", "/bank-loans/noncash-agreements", "/bank-loans/banks", "/leasing", "/leasing/lessors",
   "/monitoring/due-dates", "/monitoring/reminders", "/admin/audit-log",
 ];

@@ -12,7 +12,7 @@ const FEE_LIST_COLS = "facility_id, month_end, fee_undrawn::text, fee_utilizatio
 const PAGE = 1000;
 const CHUNK = 100;
 
-async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, what: string): Promise<T[]> {
+export async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, what: string): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const res = await build(from, from + PAGE - 1);
@@ -23,7 +23,7 @@ async function pageAll<T>(build: (from: number, to: number) => PromiseLike<{ dat
   }
 }
 
-const chunks = <T>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / CHUNK) }, (_, i) => xs.slice(i * CHUNK, (i + 1) * CHUNK));
+export const chunks = <T>(xs: T[]) => Array.from({ length: Math.ceil(xs.length / CHUNK) }, (_, i) => xs.slice(i * CHUNK, (i + 1) * CHUNK));
 
 const AMENDMENT_COLS = "*, new_plafond::text, new_margin_1m::text, new_margin_3m::text, new_margin_6m::text";
 

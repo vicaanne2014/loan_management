@@ -2,7 +2,7 @@ import { db } from "@/lib/supabase/server";
 import { dateTime } from "@/lib/format";
 import { Empty } from "@/components/ui";
 
-const HIDE = new Set(["id", "created_at", "created_by", "updated_at", "updated_by", "calc_trace", "is_deleted"]);
+const HIDE = new Set(["id", "created_at", "created_by", "updated_at", "updated_by", "calc_trace", "is_deleted", "tranche_id"]);
 
 function show(v: unknown): string {
   if (v === null || v === undefined || v === "") return "—";
