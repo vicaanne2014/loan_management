@@ -85,6 +85,12 @@ body {
 .tbl tfoot td { padding: 12px 14px; font-weight: 700; background: #f7f8fa; border-top: 1px solid var(--line-strong); }
 .tbl .r { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl .c { text-align: center; }
+.tbl.tbl-tight { font-size: 13px; }
+.tbl.tbl-tight th, .tbl.tbl-tight td { padding-left: 8px; padding-right: 8px; }
+@media print {
+  .tbl.tbl-tight { font-size: 10px; }
+  .tbl.tbl-tight th, .tbl.tbl-tight td { padding-left: 3px; padding-right: 3px; white-space: normal; }
+}
 
 /* Kertas kerja: kolom bergrup seperti working paper Excel */
 .wp { font-size: 12.5px; }

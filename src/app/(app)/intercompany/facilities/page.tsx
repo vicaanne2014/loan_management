@@ -7,8 +7,8 @@ import { pageGuard, hasPerm } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, type Facility } from "@/lib/data/cols";
 import { pendingNoi } from "@/lib/data/tasks";
-import { date, money, PARTY_TYPE_LABEL } from "@/lib/format";
-import { Badge, Card, cx, Empty, LinkButton, Notice, PageHeader, StatusBadge, TableWrap } from "@/components/ui";
+import { date, FACILITY_TYPE_LABEL, money, PARTY_TYPE_LABEL } from "@/lib/format";
+import { Badge, Card, cx, Empty, LinkButton, Notice, PageHeader, StatusBadge, statusLabel, TableWrap } from "@/components/ui";
 import { FilterSelect, PrintButton, SearchBox, SubmitButton } from "@/components/ui/client";
 import { syncClearingAction, syncNoiAction } from "../actions";
 import { CompanyGroup } from "./company-group";
@@ -38,7 +38,18 @@ function TotalCells({ rows }: { rows: Amounts[] }) {
   );
 }
 
-const HEAD = "md:sticky md:top-[88px] md:z-10 print:static";
+const HEAD = "xl:sticky xl:top-[88px] xl:z-10 print:static";
+
+const STATUS_ORDER = ["ACTIVE", "EXPIRED", "DRAFT", "CLOSED", "CANCELLED"];
+
+function summaryOf(facilities: Facility[]) {
+  return {
+    types: [...new Set(facilities.map((f) => FACILITY_TYPE_LABEL[f.facility_type]))].sort().join(", "),
+    nearest: facilities.filter((f) => f.status === "ACTIVE" || f.status === "EXPIRED").map((f) => f.end_date).sort()[0],
+    statuses: STATUS_ORDER.map((status) => [status, facilities.filter((f) => f.status === status).length] as const)
+      .filter(([, n]) => n > 0).map(([status, n]) => `${n} ${statusLabel(status)}`).join(" · "),
+  };
+}
 
 const amountsOf = (f: Facility): Amounts => ({ currency: f.currency_code, plafond: f.plafond_amount, outstanding: f.outstanding_amount, undrawn: f.undrawn_amount });
 
@@ -60,7 +71,10 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
   const amendments = await db().from("facility_amendment").select(AMENDMENT_COLS).in("facility_id", rows.map((f) => f.id)).order("amendment_no");
   const amendmentsOf = (id: string) => ((amendments.data ?? []) as unknown as (Amendment & { facility_id: string })[]).filter((a) => a.facility_id === id);
   const companies = [...new Set(rows.map((f) => f.related_party_id))]
-    .map((id) => ({ id, facilities: rows.filter((f) => f.related_party_id === id) }))
+    .map((id) => {
+      const facilities = rows.filter((f) => f.related_party_id === id);
+      return { id, facilities, summary: summaryOf(facilities) };
+    })
     .sort((a, b) => a.facilities[0].party_name.localeCompare(b.facilities[0].party_name));
   const opened = Boolean(sp.q || sp.party);
   const groupKey = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && k !== "ok" && k !== "err") as [string, string][]).toString();
@@ -102,35 +116,44 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
             <FilterSelect name="ccy" label="Mata uang" options={[{ value: "USD", label: "USD" }, { value: "IDR", label: "IDR" }]} />
           </Suspense>
         </div>
-        <TableWrap className="border-0 md:overflow-visible print:overflow-visible">
-          <table className="tbl">
+        <TableWrap className="border-0 xl:overflow-visible print:overflow-visible">
+          <table className="tbl tbl-tight">
             <thead>
               <tr>
-                <th className={HEAD}>No. Agreement</th><th className={cx("r", HEAD)}>Plafon</th><th className={cx("r", HEAD)}>Outstanding</th>
-                <th className={cx("r", HEAD)}>Undrawn</th>
+                <th className={HEAD}>No. Agreement</th><th className={HEAD}>Jenis</th><th className={cx("r", HEAD)}>Plafon</th><th className={cx("r", HEAD)}>Outstanding</th>
+                <th className={cx("r", HEAD)}>Undrawn</th><th className={HEAD}>Jatuh Tempo</th><th className={HEAD}>Status</th>
               </tr>
             </thead>
-            {companies.map(({ id, facilities }) => (
+            {companies.map(({ id, facilities, summary }) => (
               <CompanyGroup key={`${id}|${groupKey}`} name={facilities[0].party_name} defaultOpen={opened}
                 sub={`BP ${facilities[0].sap_party_number} · ${PARTY_TYPE_LABEL[facilities[0].party_type ?? ""] ?? "—"} · ${facilities.length} agreement`}
-                totals={<TotalCells rows={facilities.map(amountsOf)} />}>
+                totals={
+                  <>
+                    <td className="font-semibold">{summary.types}</td>
+                    <TotalCells rows={facilities.map(amountsOf)} />
+                    <td className="whitespace-nowrap font-semibold">{date(summary.nearest)}</td>
+                    <td className="font-semibold">{summary.statuses}</td>
+                  </>
+                }>
                 {facilities.map((f) => (
                   <Fragment key={f.id}>
                     <tr className={cx(f.status === "DRAFT" && "[&>td]:bg-[#fafafa] text-ink-2")}>
-                      <td className="space-y-1 pl-9">
-                        <Link href={`/intercompany/facilities/${f.id}`} className="block font-semibold text-pama-blue hover:underline">{f.agreement_number}</Link>
-                        {f.status !== "ACTIVE" && <StatusBadge status={f.status} />}
-                        {f.status === "ACTIVE" && f.days_to_expiry < 90 && f.days_to_expiry >= 0 && <Badge tone="yellow">Jatuh tempo {f.days_to_expiry} hari</Badge>}
-                        {f.status === "ACTIVE" && f.days_to_expiry < 0 && <Badge tone="red">Kadaluarsa</Badge>}
-                      </td>
+                      <td className="pl-9"><Link href={`/intercompany/facilities/${f.id}`} className="font-semibold text-pama-blue hover:underline">{f.agreement_number}</Link></td>
+                      <td>{FACILITY_TYPE_LABEL[f.facility_type]}</td>
                       <td className="r">{`${f.currency_code} ${money(f.plafond_amount)}`}</td>
                       <td className="r">{money(f.outstanding_amount)}</td>
                       <td className="r">{money(f.undrawn_amount)}</td>
+                      <td className="whitespace-nowrap">{date(f.end_date)}</td>
+                      <td className="space-y-1">
+                        <StatusBadge status={f.status} />
+                        {f.status === "ACTIVE" && f.days_to_expiry < 90 && f.days_to_expiry >= 0 && <Badge tone="yellow">Jatuh tempo {f.days_to_expiry} hari</Badge>}
+                        {f.status === "ACTIVE" && f.days_to_expiry < 0 && <Badge tone="red">Kadaluarsa</Badge>}
+                      </td>
                     </tr>
                     {amendmentsOf(f.id).map((a) => (
                       <tr key={a.id} className="text-[13px] text-ink-2">
                         <td className="pl-14">└ <Link href={`/intercompany/facilities/${f.id}?tab=riwayat`} className="hover:text-pama-blue">{`Amandemen ${a.amendment_no}`}</Link></td>
-                        <td colSpan={3}>{amendmentChange(a)} · {date(a.amendment_date)}</td>
+                        <td colSpan={6}>{amendmentChange(a)} · {date(a.amendment_date)}</td>
                       </tr>
                     ))}
                   </Fragment>
@@ -141,10 +164,11 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
               <tfoot>
                 {totalsByCurrency(rows.map(amountsOf)).map((t) => (
                   <tr key={t.currency}>
-                    <td>{`TOTAL ${t.currency}`}</td>
+                    <td colSpan={2}>{`TOTAL ${t.currency}`}</td>
                     <td className="r">{`${t.currency} ${money(t.plafond)}`}</td>
                     <td className="r">{money(t.outstanding)}</td>
                     <td className="r">{money(t.undrawn)}</td>
+                    <td colSpan={2} />
                   </tr>
                 ))}
               </tfoot>
@@ -153,7 +177,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
           {rows.length === 0 && <Empty title="Belum ada fasilitas">{canWrite ? "Buat fasilitas baru — gate Borrowing & BoC Approval dilalui lebih dulu." : "Ubah filter pencarian."}</Empty>}
         </TableWrap>
         <p className="mt-3 text-[12.5px] text-muted">
-          Klik nama perusahaan untuk melihat agreement-nya; jenis, jatuh tempo dan status ada di halaman agreement. Outstanding dan undrawn dihitung dari transaksi terposting.
+          Klik nama perusahaan untuk melihat agreement-nya. Baris perusahaan menampilkan jatuh tempo terdekat. Outstanding dan undrawn dihitung dari transaksi terposting.
         </p>
       </Card>
     </>

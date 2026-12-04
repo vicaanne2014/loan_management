@@ -142,50 +142,84 @@ const pdf = (name: string) => new File([new TextEncoder().encode("%PDF-1.4 uji")
 describe("AC-1 kolom daftar Fasilitas", () => {
   const widths = (html: string) => [...html.matchAll(/<tr[^]*?<\/tr>/g)].map((m) => widthOf(m[0]));
 
-  it("empat kolom saja", async () => {
+  it("tujuh kolom", async () => {
     const head = between(await list(), "<thead", "</thead>");
-    expect(cellsOf(head)).toEqual(["No. Agreement", "Plafon", "Outstanding", "Undrawn"]);
+    expect(cellsOf(head)).toEqual(["No. Agreement", "Jenis", "Plafon", "Outstanding", "Undrawn", "Jatuh Tempo", "Status"]);
   });
 
-  it("baris agreement, amandemen, perusahaan, dan total selebar empat kolom", async () => {
+  it("tiap baris selebar tujuh kolom dan nilainya di tempatnya", async () => {
     const html = await list();
-    expect(cellsOf(rowWith(html, 'href="/intercompany/facilities/f1"'))).toEqual(["AGR-001", "USD 10.000.000,00", "3.000.000,00", "7.000.000,00"]);
+    expect(cellsOf(rowWith(html, 'href="/intercompany/facilities/f1"'))).toEqual(["AGR-001", "Revolving", "USD 10.000.000,00", "3.000.000,00", "7.000.000,00", "01 Jan 2028", "Aktif"]);
     expect(html).toContain("Amandemen 1");
     expect(html).toContain("Amandemen 2");
-    expect(new Set(widths(html))).toEqual(new Set([4]));
-    expect(text(html)).not.toMatch(/Revolving|01 Jan 2028|Term SOFR/);
+    expect(new Set(widths(html))).toEqual(new Set([7]));
+    expect(html).not.toMatch(/Term SOFR/);
   });
 
   it("total perusahaan dan total keseluruhan berada di kolom nilai", async () => {
     const html = await list();
-    expect(cellsOf(rowWith(html, "PT Beta"))[1]).toBe("USD 2.000.000,00");
-    expect(cellsOf(rowWith(html, "TOTAL USD"))).toEqual(["TOTAL USD", "USD 12.000.000,00", "3.500.000,00", "8.500.000,00"]);
+    expect(cellsOf(rowWith(html, "PT Beta"))[2]).toBe("USD 2.000.000,00");
+    expect(cellsOf(rowWith(html, "TOTAL USD"))).toEqual(["TOTAL USD", "USD 12.000.000,00", "3.500.000,00", "8.500.000,00", ""]);
     expect(cellsOf(rowWith(html, "TOTAL IDR"))[1]).toBe("IDR 5.000.000.000,00");
   });
 });
 
-describe("AC-2 tanda pada baris agreement", () => {
-  const first = async (over: Record<string, unknown>) => {
+const plain = (value: string) => value.replace(/ +/g, " ").trim();
+
+describe("AC-2 baris agreement", () => {
+  const cells = async (over: Record<string, unknown>) => {
     seed({ v_facility_position: [{ ...FACILITIES[0], ...over }] });
-    return cellsOf(rowWith(await list(), 'href="/intercompany/facilities/f1"'))[0];
+    return cellsOf(rowWith(await list(), 'href="/intercompany/facilities/f1"')).map(plain);
   };
 
   it.each([
-    [{ status: "DRAFT" }, "AGR-001 Draft"],
-    [{ status: "CLOSED" }, "AGR-001 Ditutup"],
-    [{ status: "EXPIRED", days_to_expiry: -5 }, "AGR-001 Kadaluarsa"],
-    [{ days_to_expiry: -1 }, "AGR-001 Kadaluarsa"],
-    [{ days_to_expiry: 0 }, "AGR-001 Jatuh tempo 0 hari"],
-    [{ days_to_expiry: 89 }, "AGR-001 Jatuh tempo 89 hari"],
-    [{ days_to_expiry: 90 }, "AGR-001"],
-    [{}, "AGR-001"],
-  ])("%j menjadi %s", async (over, expected) => {
-    expect((await first(over)).replace(/ <!-- --> | +/g, " ")).toBe(expected);
+    [{ status: "DRAFT" }, "Draft"],
+    [{ status: "CLOSED" }, "Ditutup"],
+    [{ status: "EXPIRED", days_to_expiry: -5 }, "Kadaluarsa"],
+    [{ days_to_expiry: -1 }, "Aktif Kadaluarsa"],
+    [{ days_to_expiry: 0 }, "Aktif Jatuh tempo 0 hari"],
+    [{ days_to_expiry: 89 }, "Aktif Jatuh tempo 89 hari"],
+    [{ days_to_expiry: 90 }, "Aktif"],
+  ])("%j berstatus %s dan sel pertama hanya nomor", async (over, expected) => {
+    const row = await cells(over);
+    expect(row[0]).toBe("AGR-001");
+    expect(row[6]).toBe(expected);
   });
 
-  it("agreement dibatalkan diberi tanda saat difilter", async () => {
+  it("agreement dibatalkan berstatus Dibatalkan saat difilter, tanpa ikut tanggal terdekat", async () => {
     const html = await list({ status: "CANCELLED" });
-    expect(cellsOf(rowWith(html, 'href="/intercompany/facilities/f4"'))[0]).toBe("AGR-004 Dibatalkan");
+    expect(plain(cellsOf(rowWith(html, 'href="/intercompany/facilities/f4"'))[6])).toBe("Dibatalkan");
+    const company = cellsOf(rowWith(html, "PT Beta")).map(plain);
+    expect([company[5], company[6]]).toEqual(["—", "1 Dibatalkan"]);
+    expect(plain(cellsOf(rowWith(await list(), "PT Beta"))[6])).toBe("1 Aktif");
+  });
+
+  it("memuat jenis dan tanggal akhir agreement itu sendiri", async () => {
+    const row = await cells({ facility_type: "TERM_LOAN", end_date: "2027-03-15" });
+    expect([row[1], row[5]]).toEqual(["Term Loan", "15 Mar 2027"]);
+  });
+});
+
+describe("AC-3 ringkasan baris perusahaan", () => {
+  const alfa = async (rows: Record<string, unknown>[]) => {
+    seed({ v_facility_position: rows });
+    const found = cellsOf(rowWith(await list(), "PT Alfa")).map(plain);
+    return [found[1], found[5], found[6]];
+  };
+  const agreement = (id: string, over: Record<string, unknown>) => ({ ...FACILITIES[0], id, agreement_number: `AGR-${id}`, ...over });
+
+  it("jenis sekali saja, tanggal terdekat dari Aktif dan Kadaluarsa, jumlah per status", async () => {
+    expect(await alfa([
+      agreement("a", { end_date: "2028-01-01" }),
+      agreement("b", { facility_type: "TERM_LOAN", status: "EXPIRED", end_date: "2026-05-01" }),
+      agreement("c", { status: "DRAFT", end_date: "2025-01-01" }),
+      agreement("d", { status: "CLOSED", end_date: "2024-06-01" }),
+      agreement("e", { end_date: "2027-01-01" }),
+    ])).toEqual(["Revolving, Term Loan", "01 Mei 2026", "2 Aktif · 1 Kadaluarsa · 1 Draft · 1 Ditutup"]);
+  });
+
+  it("hanya draft: tanpa tanggal terdekat", async () => {
+    expect(await alfa([agreement("a", { status: "DRAFT" })])).toEqual(["Revolving", "—", "1 Draft"]);
   });
 });
 
@@ -202,16 +236,16 @@ describe("AC-3 hanya pinjaman dari PAMA", () => {
 });
 
 describe("AC-4 judul kolom menempel", () => {
-  it("judul menempel di layar, tidak di cetakan, dan pembungkus tidak memotong", async () => {
+  it("judul menempel di layar lebar, tidak di cetakan, dan pembungkus tidak memotong", async () => {
     const html = await list();
     const heads = [...between(html, "<thead", "</thead>").matchAll(/<th\b[^>]*>/g)].map((m) => m[0]);
-    expect(heads).toHaveLength(4);
+    expect(heads).toHaveLength(7);
     for (const head of heads) {
-      expect(head).toContain("md:sticky md:top-[88px] md:z-10");
+      expect(head).toContain("xl:sticky xl:top-[88px] xl:z-10");
       expect(head).not.toMatch(/[" ](sticky|top-\[88px\])[" ]/);
       expect(head).toContain("print:static");
     }
-    expect(html).toContain("md:overflow-visible");
+    expect(html).toContain("xl:overflow-visible");
   });
 });
 

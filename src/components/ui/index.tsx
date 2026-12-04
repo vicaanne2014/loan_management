@@ -143,6 +143,8 @@ const STATUS: Record<string, [string, Tone]> = {
   OVERDUE: ["Terlambat", "red"],
   RELEASED: ["Dicairkan/Selesai", "gray"],
 };
+export const statusLabel = (status: string) => STATUS[status]?.[0] ?? status;
+
 export function StatusBadge({ status }: { status: string }) {
   const [label, tone] = STATUS[status] ?? [status, "gray" as Tone];
   return <Badge tone={tone}>{label}</Badge>;
