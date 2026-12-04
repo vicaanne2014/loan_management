@@ -129,7 +129,7 @@ export const MENU: MenuGroup[] = [
   {
     key: "bank", label: "Bank Loan", icon: "Building2",
     items: [
-      { label: "Bank Loan Cash", href: "/bank-loans/cash", perm: "facility.read" },
+      { label: "Fasilitas Cash", href: "/bank-loans/cash", perm: "facility.read" },
       { label: "Fasilitas Non-Cash", href: "/bank-loans/noncash-agreements", perm: "facility.read" },
     ],
   },

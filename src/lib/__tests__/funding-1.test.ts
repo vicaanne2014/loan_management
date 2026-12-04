@@ -237,8 +237,8 @@ describe("AC-5 LIBOR tidak dipakai untuk data baru", () => {
 });
 
 describe("AC-6 Bank Loan Cash", () => {
-  it("menu dan nama laporan memakai Bank Loan Cash", () => {
-    expect(group("TREASURY_ADMIN", "bank")).toContain("Bank Loan Cash");
+  it("menu memakai Fasilitas Cash dan nama laporan memakai Bank Loan Cash", () => {
+    expect(group("TREASURY_ADMIN", "bank")).toContain("Fasilitas Cash");
     expect(REPORTS.find((r) => r.id === "RPT-09")!.name).toBe("Summary Bank Loan Cash");
   });
 

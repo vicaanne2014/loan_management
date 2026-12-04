@@ -15,7 +15,7 @@ import { DueStatus, groupSummary, LIST_WRAP, ListFilters, singleParams, STICKY_H
 import { CompanyGroup } from "../../intercompany/facilities/company-group";
 import { listFacilities } from "./store";
 
-export const metadata: Metadata = { title: "Bank Loan Cash" };
+export const metadata: Metadata = { title: "Fasilitas Cash" };
 
 type Row = Awaited<ReturnType<typeof listFacilities>>[number];
 
@@ -43,7 +43,7 @@ export default async function CashFacilities({ searchParams }: { searchParams: P
     <>
       <PageHeader
         crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Cash" }]}
-        title="Bank Loan Cash"
+        title="Fasilitas Cash"
         actions={
           <>
             <a href={`/api/export/bank-cash?${query}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
