@@ -4,13 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
-  Building2, ChevronDown, Database, FileBarChart, Landmark, LayoutDashboard, ShieldCheck, Truck, FileText,
+  Building2, ChevronDown, Database, FileBarChart, Landmark, LayoutDashboard, Truck, FileText,
 } from "lucide-react";
 import type { MenuGroup } from "@/lib/rbac";
 import { cx } from "@/components/ui";
 
 const ICONS: Record<string, typeof Database> = {
-  LayoutDashboard, Database, Landmark, Building2, Truck, FileBarChart, ShieldCheck,
+  LayoutDashboard, Database, Landmark, Building2, Truck, FileBarChart,
 };
 
 export function Sidebar({ menu }: { menu: MenuGroup[] }) {

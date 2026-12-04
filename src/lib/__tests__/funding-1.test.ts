@@ -47,9 +47,8 @@ const group = (role: Role, key: string) => menuFor(role).find((g) => g.key === k
 const EVERYONE = [
   "/dashboard", "/master/related-parties", "/master/reference-rates", "/intercompany/facilities",
   "/bank-loans/cash", "/bank-loans/noncash-agreements", "/bank-loans/banks", "/leasing", "/leasing/lessors",
-  "/admin/audit-log",
 ];
-const SHARED = ["/master/configuration", "/intercompany/subsidiary-loans", "/admin/users"];
+const SHARED = ["/master/configuration", "/intercompany/subsidiary-loans"];
 const BEFORE: Record<Role, string[]> = {
   TREASURY_ADMIN: [...EVERYONE, ...SHARED],
   TREASURY_MANAGER: [...EVERYONE, ...SHARED],
@@ -74,10 +73,11 @@ describe("AC-1 master pindah ke Master Data", () => {
   });
 });
 
-describe("menu Monitoring dihapus", () => {
-  it.each(ROLES)("%s tidak melihat grup maupun halaman Monitoring di menu", (role) => {
+describe("menu Monitoring dan Administrasi dihapus", () => {
+  it.each(ROLES)("%s tidak melihat grup maupun halaman itu di menu", (role) => {
     expect(menuFor(role).map((g) => g.key)).not.toContain("monitoring");
-    expect(hrefs(role).filter((h) => h.startsWith("/monitoring"))).toEqual([]);
+    expect(menuFor(role).map((g) => g.key)).not.toContain("admin");
+    expect(hrefs(role).filter((h) => h.startsWith("/monitoring") || h.startsWith("/admin"))).toEqual([]);
   });
 });
 

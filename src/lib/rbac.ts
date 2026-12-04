@@ -139,13 +139,6 @@ export const MENU: MenuGroup[] = [
       { label: "Kontrak Leasing", href: "/leasing", perm: "facility.read" },
     ],
   },
-  {
-    key: "admin", label: "Administrasi", icon: "ShieldCheck",
-    items: [
-      { label: "User & Role", href: "/admin/users", perm: "audit.read", roles: ["TREASURY_ADMIN", "TREASURY_MANAGER", "AUDITOR", "SYSTEM_ADMIN"] },
-      { label: "Jejak Audit", href: "/admin/audit-log", perm: "audit.read" },
-    ],
-  },
 ];
 
 export function allowed(role: Role, item: { perm?: Permission; roles?: Role[] }): boolean {
