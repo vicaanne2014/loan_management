@@ -5,12 +5,12 @@ import { FilterSelect, SearchBox } from "@/components/ui/client";
 export const STICKY_HEAD = "xl:sticky xl:top-[88px] xl:z-10 print:static";
 export const LIST_WRAP = "border-0 xl:overflow-visible print:overflow-visible";
 
-const STATUS_ORDER = ["ACTIVE", "EXPIRED", "DRAFT", "CLOSED", "CANCELLED"];
+const STATUS_ORDER = ["ACTIVE", "EXPIRED", "DRAFT", "CLOSED", "PAID_OFF", "CANCELLED"];
 
 export function groupSummary(items: { type: string; status: string; end: string }[]) {
   return {
     types: [...new Set(items.map((i) => i.type))].sort().join(", "),
-    nearest: items.filter((i) => i.status === "ACTIVE" || i.status === "EXPIRED").map((i) => i.end).sort()[0],
+    nearest: items.filter((i) => i.status === "ACTIVE" || i.status === "EXPIRED").map((i) => i.end).filter(Boolean).sort()[0],
     statuses: STATUS_ORDER.map((status) => [status, items.filter((i) => i.status === status).length] as const)
       .filter(([, n]) => n > 0).map(([status, n]) => `${n} ${statusLabel(status)}`).join(" · "),
   };

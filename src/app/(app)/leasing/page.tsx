@@ -1,56 +1,113 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Decimal from "decimal.js";
-import { Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { pageGuard, hasPerm } from "@/lib/session";
-import { db } from "@/lib/supabase/server";
 import { today } from "@/lib/today";
-import { date, money, pct } from "@/lib/format";
-import { Badge, Card, Empty, LinkButton, Notice, PageHeader, StatusBadge, TableWrap } from "@/components/ui";
+import { daysBetween } from "@/lib/calc/engine";
+import { date, money } from "@/lib/format";
+import { filterAgreements } from "@/lib/data/noncash";
+import { byLessor, type LeasingView } from "@/lib/data/leasing";
+import { listLeasing } from "@/lib/data/leasing-store";
+import { Badge, Card, cx, Empty, LinkButton, Notice, PageHeader, TableWrap } from "@/components/ui";
+import { PrintButton } from "@/components/ui/client";
+import { DueStatus, groupSummary, LIST_WRAP, ListFilters, singleParams, STICKY_HEAD } from "@/components/facility-list";
+import { CompanyGroup } from "../intercompany/facilities/company-group";
 
-export const metadata: Metadata = { title: "Kontrak Leasing" };
+export const metadata: Metadata = { title: "Fasilitas Leasing" };
 
-type Inst = { due_date: string; principal: string; interest: string; paid_date: string | null };
+const KEYS = ["financed", "outstanding"] as const;
 
-export default async function Leasing() {
+function totalsByCurrency(rows: LeasingView[]) {
+  return [...new Set(rows.map((r) => r.currency))].sort().reverse().map((currency) => {
+    const sum = (k: (typeof KEYS)[number]) => rows.filter((r) => r.currency === currency).reduce((a, r) => a.plus(r[k]), new Decimal(0)).toFixed(4);
+    return { currency, financed: sum("financed"), outstanding: sum("outstanding") };
+  });
+}
+
+export default async function Leasing({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const s = await pageGuard("facility.read");
-  const { data } = await db().from("leasing_contract").select("*, financed_amount::text, interest_rate::text, lessor(name), leasing_installment(due_date, principal::text, interest::text, paid_date)").eq("is_deleted", false).order("start_date");
-  const rows = (data ?? []) as unknown as { id: string; contract_number: string; asset_description: string; fixed_asset_number: string | null; currency_code: string; financed_amount: string; tenor_months: number; interest_rate: string; start_date: string; status: string; lessor: { name: string }; leasing_installment: Inst[] }[];
-  const t = today();
+  const sp = singleParams(await searchParams);
+  const asOf = today();
+  const rows = filterAgreements(await listLeasing(asOf), sp).sort(byLessor);
+  const lessors = [...new Set(rows.map((r) => r.bank))].map((lessor) => {
+    const own = rows.filter((r) => r.bank === lessor);
+    return { lessor, own, totals: totalsByCurrency(own), summary: groupSummary(own.map((r) => ({ type: "", status: r.status, end: r.end }))) };
+  });
+  const query = new URLSearchParams(Object.entries(sp).filter(([k, v]) => v && k !== "ok" && k !== "err") as [string, string][]).toString();
+
   return (
     <>
-      <PageHeader crumbs={[{ label: "Leasing" }]} title="Kontrak Leasing" actions={hasPerm(s, "facility.write") && <LinkButton href="/leasing/new"><Plus size={16} /> Kontrak Baru</LinkButton>} />
-      <div className="mb-5">
+      <PageHeader
+        crumbs={[{ label: "Leasing" }]}
+        title="Fasilitas Leasing"
+        actions={
+          <>
+            <a href={`/api/export/leasing?${query}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
+            <PrintButton label="PDF" />
+            {hasPerm(s, "facility.write") && <LinkButton href="/leasing/new"><Plus size={16} /> Kontrak Baru</LinkButton>}
+          </>
+        }
+      />
+      <div className="mb-5 no-print">
         <Notice tone="yellow" title="Seluruh flow leasing berbasis ASUMSI">
           Dokumen sumber menyatakan flow leasing disusun dari pola umum pembiayaan cicilan dan <b>belum divalidasi user</b>. Tidak ada penalti.
           Jangan dijadikan dasar komitmen sebelum workshop.
         </Notice>
       </div>
       <Card className="p-5">
-        <TableWrap className="border-0">
-          <table className="tbl">
-            <thead><tr><th>Lembaga</th><th>No. Kontrak</th><th>Aset / CAPEX</th><th className="r">Pembiayaan</th><th className="r">Sisa pokok</th><th>Tenor · rate</th><th>Cicilan terdekat</th><th>Status</th></tr></thead>
-            <tbody>
-              {rows.map((l) => {
-                const paid = l.leasing_installment.filter((x) => x.paid_date).reduce((a, x) => a.plus(x.principal), new Decimal(0));
-                const next = l.leasing_installment.filter((x) => !x.paid_date).sort((a, c) => a.due_date.localeCompare(c.due_date))[0];
-                return (
-                  <tr key={l.id}>
-                    <td className="font-medium">{l.lessor.name}</td>
-                    <td><Link href={`/leasing/${l.id}`} className="text-pama-blue hover:underline">{l.contract_number}</Link></td>
-                    <td>{l.asset_description}<span className="block text-[12px] text-muted">FA SAP: {l.fixed_asset_number ?? "—"}</span></td>
-                    <td className="r">{l.currency_code} {money(l.financed_amount)}</td>
-                    <td className="r font-semibold">{money(new Decimal(l.financed_amount).minus(paid).toString())}</td>
-                    <td>{l.tenor_months} bln · {pct(l.interest_rate, 2)}</td>
-                    <td>{next ? <>{date(next.due_date)} · {money(new Decimal(next.principal).plus(next.interest).toString(), 0)}</> : "—"}{next && next.due_date < t && <Badge tone="red" className="ml-1">Terlambat</Badge>}</td>
-                    <td><StatusBadge status={l.status} /></td>
+        <ListFilters placeholder="Cari lembaga atau nomor kontrak" statuses={["DRAFT", "ACTIVE", "PAID_OFF", "CANCELLED"]} />
+        <TableWrap className={LIST_WRAP}>
+          <table className="tbl tbl-tight">
+            <thead>
+              <tr>
+                <th className={STICKY_HEAD}>No. Kontrak</th><th className={STICKY_HEAD}>Aset</th><th className={cx("r", STICKY_HEAD)}>Pembiayaan</th>
+                <th className={cx("r", STICKY_HEAD)}>Sisa Pokok</th><th className={STICKY_HEAD}>Cicilan Terdekat</th><th className={STICKY_HEAD}>Jatuh Tempo</th><th className={STICKY_HEAD}>Status</th>
+              </tr>
+            </thead>
+            {lessors.map(({ lessor, own, totals, summary }) => (
+              <CompanyGroup key={`${lessor}|${query}`} name={lessor} sub={`${own.length} kontrak`} defaultOpen={Boolean(sp.q)}
+                totals={
+                  <>
+                    <td />
+                    {KEYS.map((k) => <td key={k} className="r whitespace-nowrap font-semibold print:whitespace-normal">{totals.map((t) => <div key={t.currency}>{`${t.currency} ${money(t[k])}`}</div>)}</td>)}
+                    <td />
+                    <td className="whitespace-nowrap font-semibold">{date(summary.nearest)}</td>
+                    <td className="font-semibold">{summary.statuses}</td>
+                  </>
+                }>
+                {own.map((l) => (
+                  <tr key={l.id} className={cx(l.status === "DRAFT" && "[&>td]:bg-[#fafafa] text-ink-2")}>
+                    <td className="pl-9"><Link href={`/leasing/${l.id}`} className="font-semibold text-pama-blue hover:underline">{l.agreementNumber}</Link></td>
+                    <td>{l.asset}</td>
+                    <td className="r whitespace-nowrap print:whitespace-normal">{`${l.currency} ${money(l.financed)}`}</td>
+                    <td className="r">{money(l.outstanding)}</td>
+                    <td>
+                      {l.nextDue ? <><span className="block whitespace-nowrap">{date(l.nextDue)}</span><span className="block whitespace-nowrap text-[12px] text-muted">{money(l.nextAmount)}</span></> : "—"}
+                      {l.late && <Badge tone="red">Terlambat</Badge>}
+                    </td>
+                    <td className="whitespace-nowrap">{date(l.end)}</td>
+                    <DueStatus status={l.status} days={l.nextDue && l.end ? daysBetween(asOf, l.end) : Infinity} />
                   </tr>
-                );
-              })}
-            </tbody>
+                ))}
+              </CompanyGroup>
+            ))}
+            {rows.length > 0 && (
+              <tfoot>
+                {totalsByCurrency(rows).map((t) => (
+                  <tr key={t.currency}>
+                    <td colSpan={2}>{`TOTAL ${t.currency}`}</td>
+                    <td className="r whitespace-nowrap print:whitespace-normal">{`${t.currency} ${money(t.financed)}`}</td>
+                    <td className="r">{money(t.outstanding)}</td>
+                    <td colSpan={3} />
+                  </tr>
+                ))}
+              </tfoot>
+            )}
           </table>
-          {!rows.length && <Empty title="Belum ada kontrak leasing" />}
+          {!rows.length && <Empty title="Belum ada kontrak leasing">{query && "Ubah filter pencarian."}</Empty>}
         </TableWrap>
+        <p className="mt-3 text-[12.5px] text-muted">Klik nama lembaga untuk melihat kontraknya. Baris lembaga menampilkan jatuh tempo terdekat.</p>
       </Card>
     </>
   );

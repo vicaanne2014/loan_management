@@ -61,7 +61,7 @@ describe("AC-1 master pindah ke Master Data", () => {
   it.each(ROLES)("%s melihat Bank List dan lembaga leasing hanya di Master Data, tanpa perubahan akses", (role) => {
     expect(group(role, "master")).toEqual(expect.arrayContaining(["Bank List", "Master Lembaga Leasing"]));
     expect(group(role, "bank")).not.toEqual(expect.arrayContaining(["Bank List"]));
-    expect(group(role, "leasing")).toEqual(["Kontrak Leasing"]);
+    expect(group(role, "leasing")).toEqual(["Fasilitas"]);
     expect([...hrefs(role)].sort()).toEqual([...BEFORE[role]].sort());
   });
 

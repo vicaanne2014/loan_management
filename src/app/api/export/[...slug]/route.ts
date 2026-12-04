@@ -10,6 +10,8 @@ import { reportById, wpColumns, wpRow } from "@/lib/reports";
 import { date, FACILITY_TYPE_LABEL, PARTY_TYPE_LABEL, pct, SEGMENT_LABEL } from "@/lib/format";
 import { BANK_FIELD_LABEL, showBankChange } from "@/lib/bank-amendment-text";
 import { today } from "@/lib/today";
+import { byLessor } from "@/lib/data/leasing";
+import { listLeasing } from "@/lib/data/leasing-store";
 import { listFacilities } from "@/app/(app)/bank-loans/cash/store";
 import { loadAgreements } from "@/app/(app)/bank-loans/noncash-agreements/store";
 import { agreementView, filterAgreements } from "@/lib/data/noncash";
@@ -115,6 +117,17 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] 
           { header: "Mulai", key: "start", type: "date" }, { header: "Akhir", key: "end", type: "date" }, { header: "Sisa Hari", key: "daysLeft", type: "int" }, { header: "Status", key: "status" },
         ];
         return xlsxResponse(await buildXlsx({ title: "Daftar Fasilitas Non-Cash", columns: cols, rows, totals: ["active_plafond"], totalsBy: "currency", printedBy: by, filters: JSON.stringify(sp) }), `bank-noncash-${stamp}.xlsx`);
+      }
+      case "leasing": {
+        need("facility.read");
+        const rows = filterAgreements(await listLeasing(stamp), sp).sort(byLessor);
+        const cols: XCol[] = [
+          { header: "Lembaga", key: "bank", width: 28 }, { header: "No. Kontrak", key: "agreementNumber", width: 20 }, { header: "Aset", key: "asset", width: 32 }, { header: "FA SAP", key: "fixedAsset" }, { header: "Mata Uang", key: "currency" },
+          { header: "Pembiayaan", key: "financed", type: "money", width: 20 }, { header: "Sisa Pokok", key: "outstanding", type: "money", width: 20 },
+          { header: "Cicilan Terdekat", key: "nextDue", type: "date" }, { header: "Nilai Cicilan", key: "nextAmount", type: "money", width: 20 }, { header: "Jatuh Tempo", key: "end", type: "date" },
+          { header: "Tenor (bln)", key: "tenor", type: "int" }, { header: "Rate", key: "rate", type: "rate" }, { header: "Mulai", key: "start", type: "date" }, { header: "Status", key: "status" },
+        ];
+        return xlsxResponse(await buildXlsx({ title: "Daftar Fasilitas Leasing", columns: cols, rows, totals: ["financed", "outstanding"], totalsBy: "currency", printedBy: by, filters: JSON.stringify(sp) }), `leasing-${stamp}.xlsx`);
       }
       case "working-paper": {
         need("transaction.read");

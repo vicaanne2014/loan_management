@@ -136,7 +136,7 @@ export const MENU: MenuGroup[] = [
   {
     key: "leasing", label: "Leasing", icon: "Truck",
     items: [
-      { label: "Kontrak Leasing", href: "/leasing", perm: "facility.read" },
+      { label: "Fasilitas", href: "/leasing", perm: "facility.read" },
     ],
   },
 ];
