@@ -49,11 +49,12 @@ export function agreementView(row: AgreementRow, asOf: string): AgreementView {
   };
 }
 
-export function filterAgreements(rows: AgreementView[], filter: { q?: string; ccy?: string }): AgreementView[] {
+export function filterAgreements<T extends { bank: string; agreementNumber: string; currency: string; status: string }>(rows: T[], filter: { q?: string; ccy?: string; status?: string }): T[] {
   const q = (filter.q ?? "").trim().toLowerCase();
   return rows
     .filter((r) => !q || r.agreementNumber.toLowerCase().includes(q) || r.bank.toLowerCase().includes(q))
-    .filter((r) => !filter.ccy || r.currency === filter.ccy);
+    .filter((r) => !filter.ccy || r.currency === filter.ccy)
+    .filter((r) => !filter.status || filter.status === "all" || r.status === filter.status);
 }
 
 export function plafondTotals(rows: AgreementView[]) {

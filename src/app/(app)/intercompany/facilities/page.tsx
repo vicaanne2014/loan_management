@@ -8,10 +8,11 @@ import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, type Facility } from "@/lib/data/cols";
 import { pendingNoi } from "@/lib/data/tasks";
 import { date, FACILITY_TYPE_LABEL, money, PARTY_TYPE_LABEL } from "@/lib/format";
-import { Badge, Card, cx, Empty, LinkButton, Notice, PageHeader, StatusBadge, statusLabel, TableWrap } from "@/components/ui";
+import { Card, cx, Empty, LinkButton, Notice, PageHeader, TableWrap } from "@/components/ui";
 import { FilterSelect, PrintButton, SearchBox, SubmitButton } from "@/components/ui/client";
 import { syncClearingAction, syncNoiAction } from "../actions";
 import { CompanyGroup } from "./company-group";
+import { DueStatus, groupSummary, LIST_WRAP, STICKY_HEAD as HEAD } from "@/components/facility-list";
 import { AMENDMENT_COLS, amendmentChange, type Amendment } from "./amendment-change";
 
 export const metadata: Metadata = { title: "Fasilitas" };
@@ -38,18 +39,8 @@ function TotalCells({ rows }: { rows: Amounts[] }) {
   );
 }
 
-const HEAD = "xl:sticky xl:top-[88px] xl:z-10 print:static";
-
-const STATUS_ORDER = ["ACTIVE", "EXPIRED", "DRAFT", "CLOSED", "CANCELLED"];
-
-function summaryOf(facilities: Facility[]) {
-  return {
-    types: [...new Set(facilities.map((f) => FACILITY_TYPE_LABEL[f.facility_type]))].sort().join(", "),
-    nearest: facilities.filter((f) => f.status === "ACTIVE" || f.status === "EXPIRED").map((f) => f.end_date).sort()[0],
-    statuses: STATUS_ORDER.map((status) => [status, facilities.filter((f) => f.status === status).length] as const)
-      .filter(([, n]) => n > 0).map(([status, n]) => `${n} ${statusLabel(status)}`).join(" · "),
-  };
-}
+const summaryOf = (facilities: Facility[]) =>
+  groupSummary(facilities.map((f) => ({ type: FACILITY_TYPE_LABEL[f.facility_type], status: f.status, end: f.end_date })));
 
 const amountsOf = (f: Facility): Amounts => ({ currency: f.currency_code, plafond: f.plafond_amount, outstanding: f.outstanding_amount, undrawn: f.undrawn_amount });
 
@@ -116,7 +107,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
             <FilterSelect name="ccy" label="Mata uang" options={[{ value: "USD", label: "USD" }, { value: "IDR", label: "IDR" }]} />
           </Suspense>
         </div>
-        <TableWrap className="border-0 xl:overflow-visible print:overflow-visible">
+        <TableWrap className={LIST_WRAP}>
           <table className="tbl tbl-tight">
             <thead>
               <tr>
@@ -144,11 +135,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
                       <td className="r">{money(f.outstanding_amount)}</td>
                       <td className="r">{money(f.undrawn_amount)}</td>
                       <td className="whitespace-nowrap">{date(f.end_date)}</td>
-                      <td className="space-y-1">
-                        <StatusBadge status={f.status} />
-                        {f.status === "ACTIVE" && f.days_to_expiry < 90 && f.days_to_expiry >= 0 && <Badge tone="yellow">Jatuh tempo {f.days_to_expiry} hari</Badge>}
-                        {f.status === "ACTIVE" && f.days_to_expiry < 0 && <Badge tone="red">Kadaluarsa</Badge>}
-                      </td>
+                      <DueStatus status={f.status} days={f.days_to_expiry} />
                     </tr>
                     {amendmentsOf(f.id).map((a) => (
                       <tr key={a.id} className="text-[13px] text-ink-2">

@@ -5,6 +5,7 @@ import { pageGuard, hasPerm } from "@/lib/session";
 import { today } from "@/lib/today";
 import { listDocuments } from "@/lib/draft-documents";
 import { date, money, pct } from "@/lib/format";
+import { BANK_FIELD_LABEL, showBankChange } from "@/lib/bank-amendment-text";
 import {
   Badge, Card, CardBody, CardHead, cx, Field, FieldGrid, inputCls, Label, LinkButton, Notice, PageHeader, StatusBadge, TableWrap,
 } from "@/components/ui";
@@ -22,13 +23,6 @@ const PERIOD_STATUS: Record<string, [string, "blue" | "yellow" | "gray" | "green
   WAITING_RATE: ["Menunggu rate", "yellow"], ACTIVE: ["Berjalan", "blue"], MATURED: ["Jatuh tempo", "yellow"], PAID: ["Lunas", "green"],
 };
 const money4 = (v: string | null) => (v === null ? "—" : money(v));
-const FIELD_LABEL: Record<string, string> = { PLAFOND: "Plafon", END_DATE: "Tanggal akhir", MARGIN_1M: "Margin 1M", MARGIN_3M: "Margin 3M", MARGIN_6M: "Margin 6M" };
-const showChange = (field: string, v: string | null) => {
-  if (v === null) return "—";
-  if (field === "PLAFOND") return money(v);
-  if (field === "END_DATE") return date(v);
-  return pct(v, 4);
-};
 
 function Drawdowns({ name, choices }: { name: string; choices: { id: string; label: string }[] }) {
   return (
@@ -127,7 +121,7 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
                 {d.versions.map((v) => (
                   <tr key={v.no}>
                     <td>{v.no}</td><td>{date(v.effectiveFrom)}</td>
-                    <td className="text-[13px]">{v.changes.map((c) => <div key={c.field}>{FIELD_LABEL[c.field]}: {showChange(c.field, c.from)} → <b>{showChange(c.field, c.to)}</b></div>)}{v.notes && <div className="text-muted">{v.notes}</div>}</td>
+                    <td className="text-[13px]">{v.changes.map((c) => <div key={c.field}>{BANK_FIELD_LABEL[c.field]}: {showBankChange(c.field, c.from)} → <b>{showBankChange(c.field, c.to)}</b></div>)}{v.notes && <div className="text-muted">{v.notes}</div>}</td>
                     <td>{v.borrowingOk && v.bocOk ? <Badge tone="green">Borrowing + BOC</Badge> : "—"}</td>
                   </tr>
                 ))}

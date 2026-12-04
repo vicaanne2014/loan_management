@@ -7,8 +7,13 @@ import { FACILITY_COLS, RATE_COLS, type Facility } from "@/lib/data/cols";
 import { listTranches, listTransactions } from "@/lib/data/txn";
 import { drawdownLabels } from "@/lib/drawdown-label";
 import { reportById, wpColumns, wpRow } from "@/lib/reports";
-import { FACILITY_TYPE_LABEL, PARTY_TYPE_LABEL, SEGMENT_LABEL } from "@/lib/format";
+import { date, FACILITY_TYPE_LABEL, PARTY_TYPE_LABEL, pct, SEGMENT_LABEL } from "@/lib/format";
+import { BANK_FIELD_LABEL, showBankChange } from "@/lib/bank-amendment-text";
 import { today } from "@/lib/today";
+import { listFacilities } from "@/app/(app)/bank-loans/cash/store";
+import { loadAgreements } from "@/app/(app)/bank-loans/noncash-agreements/store";
+import { agreementView, filterAgreements } from "@/lib/data/noncash";
+import { NONCASH_TYPE_LABEL, type NonCashType } from "@/lib/noncash-input";
 
 /** Seluruh ekspor Excel: /api/export/<jenis>[/<id>]?<filter>. Permission diperiksa per jenis (AM-16). */
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] }> }) {
@@ -85,6 +90,31 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] 
           { header: "Akhir", key: "end_date", type: "date" }, { header: "Amandemen", key: "current_amendment_no", type: "int" }, { header: "Status", key: "status" },
         ];
         return xlsxResponse(await buildXlsx({ title: kind === "summarize" ? "Summarize Intercoy Loan" : "Daftar Fasilitas Intercompany", columns: cols, rows, totals: ["plafond_amount", "outstanding_amount", "undrawn_amount"], totalsBy: "currency_code", printedBy: by, filters: JSON.stringify(sp) }), `${kind}-${stamp}.xlsx`);
+      }
+      case "bank-cash": {
+        need("facility.read");
+        const rows = filterAgreements(await listFacilities(stamp), sp)
+          .sort((a, b) => a.bank.localeCompare(b.bank) || a.agreementNumber.localeCompare(b.agreementNumber))
+          .map((f) => ({ ...f, type_l: FACILITY_TYPE_LABEL[f.facilityType], margin_l: Object.entries(f.margins).map(([t, m]) => `${t} ${pct(m, 4)}`).join(" · "),
+            amendment_l: f.versions.map((v) => `${v.no}. ${v.changes.map((c) => `${BANK_FIELD_LABEL[c.field]} ${showBankChange(c.field, c.from)} → ${showBankChange(c.field, c.to)}`).join(", ")} (${date(v.effectiveFrom)})`).join("; ") }));
+        const cols: XCol[] = [
+          { header: "Bank", key: "bank", width: 28 }, { header: "No. Perjanjian", key: "agreementNumber", width: 20 }, { header: "Jenis", key: "type_l" }, { header: "Mata Uang", key: "currency" },
+          { header: "Plafon", key: "plafond", type: "money", width: 20 }, { header: "Outstanding", key: "outstanding", type: "money", width: 20 }, { header: "Undrawn", key: "undrawn", type: "money", width: 20 },
+          { header: "Utilisasi", key: "utilizationPct", type: "pct" }, { header: "Margin", key: "margin_l", width: 28 }, { header: "Mulai", key: "start", type: "date" }, { header: "Akhir", key: "end", type: "date" }, { header: "Status", key: "status" }, { header: "Amandemen", key: "amendment_l", width: 60 },
+        ];
+        return xlsxResponse(await buildXlsx({ title: "Daftar Bank Loan Cash", columns: cols, rows, totals: ["plafond", "outstanding", "undrawn"], totalsBy: "currency", printedBy: by, filters: JSON.stringify(sp) }), `bank-cash-${stamp}.xlsx`);
+      }
+      case "bank-noncash": {
+        need("facility.read");
+        const rows = filterAgreements((await loadAgreements()).map((r) => agreementView(r, stamp)), sp)
+          .sort((a, b) => a.bank.localeCompare(b.bank) || a.agreementNumber.localeCompare(b.agreementNumber))
+          .map((r) => ({ ...r, type_l: NONCASH_TYPE_LABEL[r.type as NonCashType] ?? r.type, active_plafond: r.status === "ACTIVE" && !r.ended ? r.plafond : null }));
+        const cols: XCol[] = [
+          { header: "Bank", key: "bank", width: 28 }, { header: "No. Perjanjian", key: "agreementNumber", width: 20 }, { header: "Jenis", key: "type_l" }, { header: "Mata Uang", key: "currency" },
+          { header: "Plafon", key: "plafond", type: "money", width: 20 }, { header: "Plafon Aktif", key: "active_plafond", type: "money", width: 20 },
+          { header: "Mulai", key: "start", type: "date" }, { header: "Akhir", key: "end", type: "date" }, { header: "Sisa Hari", key: "daysLeft", type: "int" }, { header: "Status", key: "status" },
+        ];
+        return xlsxResponse(await buildXlsx({ title: "Daftar Fasilitas Non-Cash", columns: cols, rows, totals: ["active_plafond"], totalsBy: "currency", printedBy: by, filters: JSON.stringify(sp) }), `bank-noncash-${stamp}.xlsx`);
       }
       case "working-paper": {
         need("transaction.read");

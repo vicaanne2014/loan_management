@@ -4,7 +4,7 @@ import { db, must } from "@/lib/supabase/server";
 import { attachAmendments, EVENT_COLS, FACILITY_COLS, FEE_COLS } from "@/lib/data/bank-cash-load";
 import { parseAmendmentInput } from "@/lib/bank-cash-input";
 import {
-  detailOf, eventsFromRows, facilityFromRow, feeSheet, snapshotRow, summarizeFacility, type EventRow, type FacilityRow, type FeeMonthRow,
+  detailOf, eventsFromRows, facilityFromRow, feeSheet, snapshotRow, summarizeFacility, versionHistory, type EventRow, type FacilityRow, type FeeMonthRow,
 } from "@/lib/data/bank-cash";
 
 const CHANGED = "Data fasilitas berubah sejak form dibuka (transaksi lain baru dicatat). Muat ulang halaman, periksa, lalu isi lagi.";
@@ -33,7 +33,7 @@ export async function listFacilities(asOf: string) {
   const facilities = await attachAmendments((must(await db().from("bank_cash_facility").select(FACILITY_COLS).eq("is_deleted", false).order("agreement_number"), "fasilitas bank") ?? []) as unknown as FacilityRow[]);
   if (!facilities.length) return [];
   const events = await Promise.all(facilities.map((f) => loadEventRows(f.id)));
-  return facilities.map((f, i) => summarizeFacility(f, events[i], asOf));
+  return facilities.map((f, i) => ({ ...summarizeFacility(f, events[i], asOf), versions: versionHistory(f) }));
 }
 
 export async function loadDetail(id: string, asOf: string) {
