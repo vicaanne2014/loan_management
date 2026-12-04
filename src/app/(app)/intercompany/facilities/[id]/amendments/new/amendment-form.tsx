@@ -77,7 +77,7 @@ export function AmendmentForm({ facility, policyText, todayIso }: {
             <>
               <div><Label>Benchmark saat ini</Label><input readOnly className={inputCls} value={facility.benchmark} /></div>
               <div><Label required>Benchmark baru</Label>
-                <select name="new_benchmark" className={inputCls}><option value="TERM_SOFR">Term SOFR</option><option value="INDONIA">INDONIA</option><option value="LIBOR">LIBOR</option></select></div>
+                <select name="new_benchmark" className={inputCls}><option value="TERM_SOFR">Term SOFR</option><option value="INDONIA">INDONIA</option></select></div>
             </>
           )}
           <div className="sm:col-span-2"><Label required={type === "OTHER"}>Narasi</Label><textarea name="narrative" rows={3} className={cx(inputCls, "h-auto py-2")} /></div>

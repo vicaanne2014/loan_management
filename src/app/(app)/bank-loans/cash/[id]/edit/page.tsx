@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/ui";
 import { CashFacilityForm } from "../../new/form";
 import { loadFacilityRow } from "../../store";
 
-export const metadata: Metadata = { title: "Ubah Draf Bank Loan Tunai" };
+export const metadata: Metadata = { title: "Ubah Draf Bank Loan Cash" };
 
 export default async function EditCashDraft({ params }: { params: Promise<{ id: string }> }) {
   await pageGuard("facility.write");
@@ -19,7 +19,7 @@ export default async function EditCashDraft({ params }: { params: Promise<{ id: 
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Tunai", href: "/bank-loans/cash" }, { label: row.agreement_number, href: `/bank-loans/cash/${id}` }, { label: "Ubah" }]}
+        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Cash", href: "/bank-loans/cash" }, { label: row.agreement_number, href: `/bank-loans/cash/${id}` }, { label: "Ubah" }]}
         back={`/bank-loans/cash/${id}`} title={`Ubah draf ${row.agreement_number}`}
       />
       <CashFacilityForm banks={banks.filter((b) => b.is_active || b.id === row.bank_id)} edit={{ id, seen: row.updated_at ?? "", values: cashFormValues(row) }} />

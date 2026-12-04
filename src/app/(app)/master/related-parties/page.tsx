@@ -78,7 +78,7 @@ export default async function RelatedPartiesPage({ searchParams }: { searchParam
 
       <Card className="p-5">
         <div className="mb-4 flex flex-wrap items-center gap-3">
-          <Suspense><SearchBox placeholder="Cari nama, singkatan, atau nomor SAP" /></Suspense>
+          <Suspense><SearchBox placeholder="Cari nama, singkatan, atau BP Number" /></Suspense>
           <Suspense>
             <FilterSelect name="type" label="Tipe" options={[{ value: "SUBSIDIARY", label: "Subsidiary" }, { value: "ASSOCIATE", label: "Associate" }]} />
             <FilterSelect name="segment" label="Segmen" options={[{ value: "MINING_CONTRACTOR", label: "Mining Contractor" }, { value: "COAL_TRADER", label: "Coal Trader" }]} />
@@ -93,7 +93,7 @@ export default async function RelatedPartiesPage({ searchParams }: { searchParam
           <table className="tbl">
             <thead>
               <tr>
-                {th("sap_party_number", "Nomor SAP")}
+                {th("sap_party_number", "BP Number")}
                 {th("party_name", "Nama Related Party")}
                 {th("segment", "Segmen")}
                 {th("party_type", "Tipe")}

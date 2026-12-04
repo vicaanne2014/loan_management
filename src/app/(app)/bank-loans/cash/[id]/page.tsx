@@ -13,7 +13,7 @@ import { DocumentsCard } from "../../documents-card";
 import { confirmCashFacility, discardCashDraft, recordCashEvent, removeCashDocument, reverseCashEvent, uploadCashDocument } from "../actions";
 import { loadDetail } from "../store";
 
-export const metadata: Metadata = { title: "Detail Bank Loan Tunai" };
+export const metadata: Metadata = { title: "Detail Bank Loan Cash" };
 
 const TYPE_LABEL: Record<string, string> = {
   DRAWDOWN: "Drawdown", ROLLOVER: "Rollover", RATE: "Rate periode", REPAYMENT: "Pelunasan", INTEREST_PAYMENT: "Bayar bunga", REVERSAL: "Koreksi",
@@ -61,7 +61,7 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Tunai", href: "/bank-loans/cash" }, { label: d.agreementNumber }]} back="/bank-loans/cash"
+        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Cash", href: "/bank-loans/cash" }, { label: d.agreementNumber }]} back="/bank-loans/cash"
         title={<>{d.agreementNumber} <span className="font-normal text-ink-2">— {d.bank}</span></>} meta={<StatusBadge status={d.status} />}
         actions={
           <>

@@ -79,6 +79,7 @@ async function readFacilityFields(fd: FormData): Promise<FacilityFields> {
   if (!["USD", "IDR"].includes(f.currency_code)) throw new Error("Pilih mata uang.");
   if (!f.plafond_amount || D(f.plafond_amount).lte(0)) throw new Error("Plafon harus lebih dari 0.");
   if (!f.start_date || !f.end_date || f.end_date <= f.start_date) throw new Error("Tanggal akhir harus setelah tanggal mulai.");
+  if (f.benchmark_type === "LIBOR") throw new Error("LIBOR tidak dipakai lagi. Pilih benchmark Term SOFR atau INDONIA.");
   if (!f.margin_rate) throw new Error("Isi margin rate (dalam persen, mis. 1.50).");
   if (D(f.margin_rate).gt("0.2")) throw new Error("Margin rate tampak terlalu besar — isi dalam persen, mis. 1.50 untuk 1,50%.");
   if (f.currency_code === "IDR" && f.benchmark_type === "TERM_SOFR") throw new Error("Fasilitas IDR memakai benchmark INDONIA, bukan Term SOFR.");
@@ -267,6 +268,7 @@ export async function createAmendment(_: FormState, fd: FormData): Promise<FormS
     } else if (type === "BENCHMARK") {
       const nb = str(fd, "new_benchmark");
       if (!nb || nb === f.benchmark_type) throw new Error("Pilih benchmark baru yang berbeda.");
+      if (nb === "LIBOR") throw new Error("LIBOR tidak dipakai lagi. Pilih benchmark Term SOFR atau INDONIA.");
       Object.assign(row, { old_benchmark_type: f.benchmark_type, new_benchmark_type: nb });
       upd.benchmark_type = nb;
     } else if (type === "OTHER") {

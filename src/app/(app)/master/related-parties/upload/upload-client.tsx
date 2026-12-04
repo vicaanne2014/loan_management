@@ -28,7 +28,7 @@ export function PartyUpload() {
         <CardBody className="grid gap-6 pt-6 lg:grid-cols-2">
           <div>
             <h3 className="mb-1 text-[16px] font-semibold">① Unduh template</h3>
-            <p className="mb-3 text-[13.5px] text-ink-2">Template berisi seluruh nomor SAP yang sudah tersinkron beserta kolom atribut LMS. Kolom milik SAP diabaikan saat diunggah.</p>
+            <p className="mb-3 text-[13.5px] text-ink-2">Template berisi seluruh BP Number yang sudah tersinkron beserta kolom atribut LMS. Kolom milik SAP diabaikan saat diunggah.</p>
             <DownloadLink href="/api/export/related-party-template"><Download size={16} /> Template Excel</DownloadLink>
           </div>
           <form action={action}>
@@ -53,7 +53,7 @@ export function PartyUpload() {
             </div>
             <div className="overflow-x-auto rounded-lg border border-line">
               <table className="tbl">
-                <thead><tr><th>Baris</th><th>Status</th><th>Nomor SAP</th><th>Nama (dari SAP)</th><th>Keterangan</th></tr></thead>
+                <thead><tr><th>Baris</th><th>Status</th><th>BP Number</th><th>Nama (dari SAP)</th><th>Keterangan</th></tr></thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.row} className={cx(r.status === "invalid" && "[&>td]:bg-pama-red-50", r.status === "warning" && "[&>td]:bg-pama-yellow-50")}>

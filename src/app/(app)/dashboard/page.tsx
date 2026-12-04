@@ -157,7 +157,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <CardBody className="space-y-4">
               {sees.has("W6") && (
                 <Link href="/bank-loans/cash" className="block rounded-lg border border-line px-4 py-3 hover:bg-canvas">
-                  <div className="flex justify-between text-[13px] text-ink-2"><span>Posisi Bank Loan Tunai · {d.bank.count} fasilitas</span>{d.bank.waitingRate > 0 && <Badge tone="yellow">{d.bank.waitingRate} menunggu rate</Badge>}</div>
+                  <div className="flex justify-between text-[13px] text-ink-2"><span>Posisi Bank Loan Cash · {d.bank.count} fasilitas</span>{d.bank.waitingRate > 0 && <Badge tone="yellow">{d.bank.waitingRate} menunggu rate</Badge>}</div>
                   <div className="num mt-1 text-[20px] font-semibold">{ccy} {compact(d.bank.outstanding)}</div>
                   <div className="mt-1 text-[12.5px] text-muted">Undrawn {compact(d.bank.undrawn)}</div>
                   {d.bank.next && <div className="mt-1 text-[12.5px] text-muted">Jatuh tempo terdekat {date(d.bank.next.date)} · {d.bank.next.name} · {d.bank.next.amount === null ? "menunggu rate" : compact(d.bank.next.amount)}</div>}

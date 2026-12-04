@@ -120,7 +120,7 @@ export function xlsxResponse(buf: Buffer, filename: string) {
 }
 
 /** Baca sheet pertama → array objek berdasarkan baris header (dicari otomatis). */
-export async function readXlsx(file: File, requiredHeaders: string[]): Promise<{ rows: Record<string, string>[]; headerRow: number }> {
+export async function readXlsx(file: File, requiredHeaders: string[]): Promise<{ rows: Record<string, string>[]; headerRow: number; headers: string[] }> {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(Buffer.from(await file.arrayBuffer()) as unknown as ArrayBuffer);
   const ws = wb.worksheets[0];
@@ -153,5 +153,5 @@ export async function readXlsx(file: File, requiredHeaders: string[]): Promise<{
     });
     if (any) rows.push(obj);
   }
-  return { rows, headerRow };
+  return { rows, headerRow, headers };
 }

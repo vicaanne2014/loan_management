@@ -69,26 +69,32 @@ export type UploadPreview = (NonNullable<FormState> & {
   rows?: { row: number; status: "valid" | "warning" | "invalid"; sap: string; name: string; note: string; data?: Record<string, string> }[];
 }) | undefined;
 
+const BP_HEADER = "BP Number";
+const LEGACY_BP_HEADER = "Nomor SAP";
+const NEW_RATE_BENCHMARKS = ["TERM_SOFR", "INDONIA"];
+
 export async function previewPartyUpload(_: UploadPreview, fd: FormData): Promise<UploadPreview> {
   await requirePermission("master.write");
   const file = fd.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Pilih berkas Excel hasil template." };
   try {
-    const { rows } = await readXlsx(file, ["Nomor SAP", "Segmen", "Tipe"]);
+    const { rows, headers } = await readXlsx(file, ["Segmen", "Tipe"]);
+    const bpColumn = [BP_HEADER, LEGACY_BP_HEADER].find((h) => headers.includes(h));
+    if (!bpColumn) throw new Error(`Kolom wajib tidak ditemukan: ${BP_HEADER}. Gunakan template yang disediakan.`);
     const { data: parties } = await db().from("related_party").select("sap_party_number, party_name").eq("is_deleted", false);
     const map = new Map((parties ?? []).map((p) => [p.sap_party_number, p.party_name]));
     const seen = new Set<string>();
     const out: NonNullable<NonNullable<UploadPreview>["rows"]> = rows.map((r) => {
-      const sap = r["Nomor SAP"];
+      const sap = r[bpColumn];
       const seg = r["Segmen"]?.toUpperCase().replace(/\s+/g, "_");
       const typ = r["Tipe"]?.toUpperCase();
       const own = r["Kepemilikan (%)"];
       const name = map.get(sap) ?? "";
       const notes: string[] = [];
       let status: "valid" | "warning" | "invalid" = "valid";
-      if (!/^\d{10}$/.test(sap)) { status = "invalid"; notes.push("Nomor SAP harus 10 digit angka"); }
-      else if (!map.has(sap)) { status = "invalid"; notes.push("Nomor SAP belum ada di LMS — daftarkan di SAP lalu jalankan Sync"); }
-      if (seen.has(sap)) { status = "invalid"; notes.push("Nomor SAP ganda dalam berkas"); }
+      if (!/^\d{10}$/.test(sap)) { status = "invalid"; notes.push("BP Number harus 10 digit angka"); }
+      else if (!map.has(sap)) { status = "invalid"; notes.push("BP Number belum ada di LMS — daftarkan di SAP lalu jalankan Sync"); }
+      if (seen.has(sap)) { status = "invalid"; notes.push("BP Number ganda dalam berkas"); }
       seen.add(sap);
       if (seg && !SEGMENTS.includes(seg)) { status = "invalid"; notes.push("Segmen: Mining Contractor / Coal Trader"); }
       if (typ && !TYPES.includes(typ)) { status = "invalid"; notes.push("Tipe: Subsidiary / Associate"); }
@@ -145,7 +151,7 @@ export async function saveRate(fd: FormData) {
   await act("/master/reference-rates", async () => {
     const benchmark = str(fd, "benchmark_type");
     const date = str(fd, "rate_based_date");
-    if (!["TERM_SOFR", "INDONIA", "LIBOR"].includes(benchmark)) throw new Error("Pilih benchmark.");
+    if (!NEW_RATE_BENCHMARKS.includes(benchmark)) throw new Error("Pilih benchmark.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Isi tanggal rate.");
     const vals = { tenor_1m: rateVal(fd, "tenor_1m"), tenor_3m: rateVal(fd, "tenor_3m"), tenor_6m: rateVal(fd, "tenor_6m"), tenor_1y: rateVal(fd, "tenor_1y") };
     if (Object.values(vals).every((v) => v === null)) throw new Error("Isi minimal satu tenor.");
@@ -176,7 +182,7 @@ export async function importRates(_: RateImport, fd: FormData): Promise<RateImpo
   const file = fd.get("file");
   const benchmark = str(fd, "benchmark_type");
   if (!(file instanceof File) || file.size === 0) return { error: "Pilih berkas Excel." };
-  if (!["TERM_SOFR", "INDONIA", "LIBOR"].includes(benchmark)) return { error: "Pilih benchmark." };
+  if (!NEW_RATE_BENCHMARKS.includes(benchmark)) return { error: "Pilih benchmark." };
   const unit = str(fd, "unit");
   if (!isRateUnit(unit)) return { error: "Pilih satuan nilai di berkas: persen atau desimal." };
   try {

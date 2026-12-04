@@ -26,9 +26,9 @@ export default async function EditParty({ params }: { params: Promise<{ id: stri
         <CardBody className="pt-6">
           <form action={updatePartyAttributes} className="space-y-6">
             <input type="hidden" name="id" value={id} />
-            <SectionTitle sub="Nomor SAP adalah kunci pencocokan sinkronisasi dan tidak dapat diubah.">Identitas — milik SAP</SectionTitle>
+            <SectionTitle sub="BP Number adalah kunci pencocokan sinkronisasi dan tidak dapat diubah.">Identitas — milik SAP</SectionTitle>
             <div className="grid gap-4 sm:grid-cols-2">
-              <div><Label>Nomor Related Party (SAP)</Label><input className={inputCls} value={p.sap_party_number} readOnly /></div>
+              <div><Label>BP Number</Label><input className={inputCls} value={p.sap_party_number} readOnly /></div>
               <div><Label>Nama Related Party</Label><input className={inputCls} value={p.party_name} readOnly /></div>
               <div><Label>NPWP</Label><input className={inputCls} value={p.tax_id ?? ""} readOnly /></div>
               <div><Label>Mata Uang</Label><input className={inputCls} value={p.currency_code} readOnly /></div>

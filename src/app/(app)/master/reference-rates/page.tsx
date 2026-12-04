@@ -49,10 +49,9 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <Label required>Benchmark</Label>
-                    <select name="benchmark_type" defaultValue={bench} className={inputCls}>
+                    <select name="benchmark_type" defaultValue={bench === "INDONIA" ? "INDONIA" : "TERM_SOFR"} className={inputCls}>
                       <option value="TERM_SOFR">Term SOFR (USD)</option>
                       <option value="INDONIA">INDONIA (IDR)</option>
-                      <option value="LIBOR">LIBOR (historis)</option>
                     </select>
                   </div>
                   <div><Label required>Rate Based Date</Label><input type="date" name="rate_based_date" required className={inputCls} /></div>

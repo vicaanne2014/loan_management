@@ -46,7 +46,7 @@ export default async function CommitmentFee({ params, searchParams }: { params: 
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Tunai", href: "/bank-loans/cash" }, { label: d.agreementNumber, href: `/bank-loans/cash/${id}` }, { label: "Commitment fee" }]}
+        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Cash", href: "/bank-loans/cash" }, { label: d.agreementNumber, href: `/bank-loans/cash/${id}` }, { label: "Commitment fee" }]}
         back={`/bank-loans/cash/${id}`} title={`Commitment fee ${d.agreementNumber}`}
       />
       <Card className="mb-5">

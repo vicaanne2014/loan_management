@@ -13,11 +13,11 @@ vi.mock("@/lib/jobs", () => ({ runJob: async () => "" }));
 
 async function form(unit: string | null, rows: (string | number | null)[][]) {
   const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("LIBOR");
+  const ws = wb.addWorksheet("TERM_SOFR");
   ws.addRow(["Tanggal", "1M", "3M", "6M", "1Y"]);
   rows.forEach((r) => ws.addRow(r));
   const fd = new FormData();
-  fd.set("benchmark_type", "LIBOR");
+  fd.set("benchmark_type", "TERM_SOFR");
   if (unit) fd.set("unit", unit);
   fd.set("file", new File([new Uint8Array(await wb.xlsx.writeBuffer())], "rate.xlsx"));
   return fd;
@@ -30,7 +30,7 @@ describe("AC-1 impor rate memakai satuan pilihan pengguna", () => {
     holder.db = createFakeDb({ reference_rate: [] });
   });
 
-  it("membagi 100 untuk nilai LIBOR di bawah 0,5 persen", async () => {
+  it("membagi 100 untuk nilai di bawah 0,5 persen", async () => {
     const res = await importRates(undefined, await form("PERCENT", [["2020-06-04", 0.48725, 0.31763, null, 1.5]]));
     expect(res?.error).toBeUndefined();
     expect(stored()[0]).toMatchObject({ tenor_1m: "0.0048725", tenor_3m: "0.0031763", tenor_1y: "0.015" });

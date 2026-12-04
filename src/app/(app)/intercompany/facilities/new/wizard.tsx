@@ -171,7 +171,7 @@ export function FacilityWizard({ draftKey, parties, policyText, seq, year, today
                   {parties.map((p) => <option key={p.id} value={p.id} disabled={!p.complete}>{p.party_name}{p.complete ? "" : " (atribut belum lengkap)"}</option>)}
                 </select>
               </div>
-              <div><Label>Nomor SAP</Label><input className={inputCls} value={party?.sap_party_number ?? ""} readOnly placeholder="terisi otomatis" /></div>
+              <div><Label>BP Number</Label><input className={inputCls} value={party?.sap_party_number ?? ""} readOnly placeholder="terisi otomatis" /></div>
               <div>
                 <Label htmlFor="ag" required hint="LMS menyediakan penomoran">Nomor Perjanjian</Label>
                 <input id="ag" name="agreement_number" required className={inputCls}

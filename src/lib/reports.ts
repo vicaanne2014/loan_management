@@ -59,7 +59,7 @@ export const REPORTS: ReportDef[] = [
       return {
         note: "FORMAT FINAL MENUNGGU OQ-10 — versi draft disusun dari kolom Ringkasan Fasilitas. Minta contoh Treasury Report existing saat UAT.",
         columns: [
-          { header: "Related Party", key: "party", width: 32 }, { header: "Nomor SAP", key: "sap", width: 13 }, { header: "Tipe", key: "ptype" },
+          { header: "Related Party", key: "party", width: 32 }, { header: "BP Number", key: "sap", width: 13 }, { header: "Tipe", key: "ptype" },
           { header: "Agreement", key: "agreement", width: 18 }, { header: "Jenis", key: "type" }, { header: "Mata Uang", key: "ccy", width: 9 },
           { header: "Plafon", key: "plafond", type: MONEY, width: 20 }, { header: "Outstanding", key: "outstanding", type: MONEY, width: 20 },
           { header: "Undrawn", key: "undrawn", type: MONEY, width: 20 }, { header: "Utilisasi", key: "util", type: "pct" },
@@ -228,7 +228,7 @@ export const REPORTS: ReportDef[] = [
     },
   },
   {
-    id: "RPT-09", name: "Summary Bank Loan Tunai", desc: "Plafon, outstanding, undrawn, utilisasi, margin, fee bulan tertutup terakhir, dan jatuh tempo terdekat per fasilitas. Satu mata uang per laporan.",
+    id: "RPT-09", name: "Summary Bank Loan Cash", desc: "Plafon, outstanding, undrawn, utilisasi, margin, fee bulan tertutup terakhir, dan jatuh tempo terdekat per fasilitas. Satu mata uang per laporan.",
     formats: ["xlsx"], audience: "Treasury, Treasury Manager", category: "Bank & Leasing", source: "ok", filters: ["ccy"], required: ["ccy"],
     run: async (f) => {
       const { inputs, months } = f.ccy ? await loadCashOverview() : { inputs: [], months: [] };

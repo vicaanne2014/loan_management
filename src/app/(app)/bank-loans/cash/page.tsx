@@ -7,7 +7,7 @@ import { date, money, pct } from "@/lib/format";
 import { Badge, Card, Empty, LinkButton, PageHeader, StatusBadge, TableWrap } from "@/components/ui";
 import { listFacilities } from "./store";
 
-export const metadata: Metadata = { title: "Bank Loan Tunai" };
+export const metadata: Metadata = { title: "Bank Loan Cash" };
 
 const TYPE_LABEL: Record<string, string> = { REVOLVING: "Revolving", TERM_LOAN: "Term Loan" };
 
@@ -17,8 +17,8 @@ export default async function CashFacilities() {
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Tunai" }]}
-        title="Bank Loan Tunai"
+        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Cash" }]}
+        title="Bank Loan Cash"
         actions={hasPerm(s, "facility.write") && <LinkButton href="/bank-loans/cash/new"><Plus size={16} /> Fasilitas Baru</LinkButton>}
       />
       <Card className="p-5">
@@ -47,7 +47,7 @@ export default async function CashFacilities() {
               ))}
             </tbody>
           </table>
-          {!rows.length && <Empty title="Belum ada fasilitas bank loan tunai" />}
+          {!rows.length && <Empty title="Belum ada fasilitas bank loan cash" />}
         </TableWrap>
       </Card>
     </>

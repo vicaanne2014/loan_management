@@ -126,7 +126,7 @@ export default async function FacilityDetail({ params, searchParams }: {
             <CardBody>
               <FieldGrid cols={3}>
                 <Field label="Related Party"><Link href={`/master/related-parties/${f.related_party_id}`} className="text-pama-blue hover:underline">{f.party_name}</Link></Field>
-                <Field label="Nomor SAP"><span className="font-mono">{f.sap_party_number}</span></Field>
+                <Field label="BP Number"><span className="font-mono">{f.sap_party_number}</span></Field>
                 <Field label="Jenis">{FACILITY_TYPE_LABEL[f.facility_type]}</Field>
                 <Field label="Benchmark">{BENCHMARK_LABEL[f.benchmark_type]}</Field>
                 <Field label="Margin berjalan">{pct(f.margin_rate, 2)} {f.margin_rate !== f.initial_margin_rate && <span className="text-muted">(awal {pct(f.initial_margin_rate, 2)})</span>}</Field>

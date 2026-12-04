@@ -13,7 +13,7 @@ export async function MasterList({ table, title, crumb, canWrite, usedBy }: { ta
     <>
       <PageHeader crumbs={[{ label: crumb }, { label: title }]} title={title}
         actions={canWrite && (
-          <ActionDialog trigger={<><Plus size={16} /> Tambah</>} title={`Tambah ${title.replace("Master ", "")}`} confirmLabel="Simpan" action={saveMaster} hidden={{ table }}>
+          <ActionDialog trigger={<><Plus size={16} /> Tambah</>} title={`Tambah ${title.replace("Master ", "").replace(" List", "")}`} confirmLabel="Simpan" action={saveMaster} hidden={{ table }}>
             <div className="grid gap-3 sm:grid-cols-3">
               <div><Label required>Kode</Label><input name="code" required className={inputCls} /></div>
               <div className="sm:col-span-2"><Label required>Nama</Label><input name="name" required className={inputCls} /></div>

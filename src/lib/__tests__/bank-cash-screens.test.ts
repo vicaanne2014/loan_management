@@ -137,7 +137,7 @@ describe("AC-3 laporan", () => {
   });
 
   it("RPT-09 tidak lagi menjadi laporan jadwal angsuran bank lama", () => {
-    expect(REPORTS.find((r) => r.id === "RPT-09")!.name).toBe("Summary Bank Loan Tunai");
+    expect(REPORTS.find((r) => r.id === "RPT-09")!.name).toBe("Summary Bank Loan Cash");
   });
 });
 

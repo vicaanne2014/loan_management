@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Pencil } from "lucide-react";
 import { pageGuard, hasPerm } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, type Facility } from "@/lib/data/cols";
-import { dateTime, FACILITY_TYPE_LABEL, money, PARTY_TYPE_LABEL, SEGMENT_LABEL } from "@/lib/format";
-import { Badge, Card, CardBody, CardHead, Field, FieldGrid, LinkButton, PageHeader, StatusBadge, TableWrap, Empty } from "@/components/ui";
+import { dateTime, PARTY_TYPE_LABEL, SEGMENT_LABEL } from "@/lib/format";
+import { Badge, Card, CardBody, CardHead, Field, FieldGrid, LinkButton, PageHeader } from "@/components/ui";
 import { ActionDialog } from "@/components/ui/client";
 import { AuditTimeline } from "@/components/audit-timeline";
 import { setPartyActive } from "../../actions";
@@ -52,7 +51,7 @@ export default async function PartyDetail({ params }: { params: Promise<{ id: st
             <CardHead title="Identitas (milik SAP)" sub="Tidak dapat diubah di LMS — berubah lewat sinkronisasi SAP" right={<Badge tone="blue">SAP 🔒</Badge>} />
             <CardBody>
               <FieldGrid>
-                <Field label="Nomor Related Party (SAP)"><span className="font-mono">{p.sap_party_number}</span></Field>
+                <Field label="BP Number"><span className="font-mono">{p.sap_party_number}</span></Field>
                 <Field label="Nama">{p.party_name}</Field>
                 <Field label="NPWP">{p.tax_id}</Field>
                 <Field label="Mata Uang">{p.currency_code}</Field>
@@ -75,28 +74,6 @@ export default async function PartyDetail({ params }: { params: Promise<{ id: st
                   {(p.pic_emails as string[]).length ? (p.pic_emails as string[]).map((e) => <Badge key={e} className="mr-1">{e}</Badge>) : <Badge tone="yellow">Belum diisi — pengingat ke perusahaan tidak terkirim</Badge>}
                 </Field>
               </FieldGrid>
-            </CardBody>
-          </Card>
-          <Card>
-            <CardHead title="Fasilitas" sub="Fasilitas intercompany milik related party ini" />
-            <CardBody>
-              <TableWrap>
-                <table className="tbl">
-                  <thead><tr><th>Agreement</th><th>Jenis</th><th className="r">Plafon</th><th className="r">Outstanding</th><th>Status</th></tr></thead>
-                  <tbody>
-                    {facilities.map((f) => (
-                      <tr key={f.id}>
-                        <td><Link className="font-medium text-pama-blue hover:underline" href={`/intercompany/facilities/${f.id}`}>{f.agreement_number}</Link></td>
-                        <td>{FACILITY_TYPE_LABEL[f.facility_type]}</td>
-                        <td className="r">{f.currency_code} {money(f.plafond_amount)}</td>
-                        <td className="r">{money(f.outstanding_amount)}</td>
-                        <td><StatusBadge status={f.status} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {facilities.length === 0 && <Empty title="Belum ada fasilitas" />}
-              </TableWrap>
             </CardBody>
           </Card>
         </div>

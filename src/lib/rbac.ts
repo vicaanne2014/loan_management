@@ -114,6 +114,8 @@ export const MENU: MenuGroup[] = [
     items: [
       { label: "Related Party", href: "/master/related-parties", perm: "master.read" },
       { label: "Reference Rate", href: "/master/reference-rates", perm: "rate.read" },
+      { label: "Bank List", href: "/bank-loans/banks", perm: "master.read" },
+      { label: "Master Lembaga Leasing", href: "/leasing/lessors", perm: "master.read" },
       { label: "Konfigurasi Sistem", href: "/master/configuration", perm: "master.read", roles: ["TREASURY_ADMIN", "TREASURY_MANAGER", "AUDITOR", "SYSTEM_ADMIN"] },
     ],
   },
@@ -128,16 +130,14 @@ export const MENU: MenuGroup[] = [
   {
     key: "bank", label: "Bank Loan", icon: "Building2",
     items: [
-      { label: "Bank Loan Tunai", href: "/bank-loans/cash", perm: "facility.read" },
+      { label: "Bank Loan Cash", href: "/bank-loans/cash", perm: "facility.read" },
       { label: "Fasilitas Non-Cash", href: "/bank-loans/noncash-agreements", perm: "facility.read" },
-      { label: "Master Bank", href: "/bank-loans/banks", perm: "master.read" },
     ],
   },
   {
     key: "leasing", label: "Leasing", icon: "Truck",
     items: [
       { label: "Kontrak Leasing", href: "/leasing", perm: "facility.read" },
-      { label: "Master Lembaga Leasing", href: "/leasing/lessors", perm: "master.read" },
     ],
   },
   {
@@ -148,7 +148,6 @@ export const MENU: MenuGroup[] = [
       { label: "Log Pengingat", href: "/monitoring/reminders", perm: "transaction.read" },
     ],
   },
-  { key: "reports", label: "Laporan", icon: "FileBarChart", href: "/reports", perm: "facility.read" },
   {
     key: "admin", label: "Administrasi", icon: "ShieldCheck",
     items: [

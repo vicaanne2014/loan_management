@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Bookmark, ChevronDown, History, LogOut, Repeat } from "lucide-react";
+import { ChevronDown, History, LogOut, Repeat } from "lucide-react";
 import { requireSession } from "@/lib/session";
 import { menuFor } from "@/lib/rbac";
-import { REPORTS } from "@/lib/reports";
 import { PamaFixLogo } from "@/components/brand";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Flash } from "@/components/ui/client";
@@ -12,9 +11,7 @@ import { signOut, switchRole } from "../auth-actions";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireSession();
   const initial = s.user.full_name.charAt(0).toUpperCase();
-  const menu = menuFor(s.role).map((g) => g.key === "reports"
-    ? { ...g, href: undefined, items: REPORTS.map((r) => ({ label: r.name, href: `/reports/${r.id}` })) }
-    : g);
+  const menu = menuFor(s.role);
 
   return (
     <div className="min-h-dvh">
@@ -28,9 +25,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="flex items-center gap-2 sm:gap-5">
           <Link href="/admin/audit-log" className="hidden rounded-full p-2 text-ink hover:bg-canvas sm:block" title="Riwayat aktivitas">
             <History size={24} strokeWidth={1.6} />
-          </Link>
-          <Link href="/reports" className="hidden rounded-full p-2 text-ink hover:bg-canvas sm:block" title="Laporan">
-            <Bookmark size={24} strokeWidth={1.6} />
           </Link>
           <details className="group relative">
             <summary className="flex cursor-pointer list-none items-center gap-3 rounded-lg px-2 py-1 hover:bg-canvas">

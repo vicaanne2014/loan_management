@@ -88,7 +88,7 @@ export default async function SummarizePage({ searchParams }: { searchParams: Pr
             <thead>
               <tr>
                 {sortLink("party", "Perusahaan")}
-                <th>Nomor SAP</th><th>Agreement</th><th>Jenis</th>
+                <th>BP Number</th><th>Agreement</th><th>Jenis</th>
                 {sortLink("plafond", "Plafon", "r")}
                 {sortLink("outstanding", "Outstanding", "r")}
                 {sortLink("undrawn", "Undrawn", "r")}

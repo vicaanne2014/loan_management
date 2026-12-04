@@ -28,7 +28,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] 
         if (sp.segment) q = q.eq("segment", sp.segment);
         const { data } = await q.order("party_name");
         const cols: XCol[] = [
-          { header: "Nomor SAP", key: "sap_party_number", width: 14 }, { header: "Nama", key: "party_name", width: 36 }, { header: "Singkatan", key: "short_name" },
+          { header: "BP Number", key: "sap_party_number", width: 14 }, { header: "Nama", key: "party_name", width: 36 }, { header: "Singkatan", key: "short_name" },
           { header: "Segmen", key: "segment_l", width: 18 }, { header: "Tipe", key: "type_l" }, { header: "Kepemilikan (%)", key: "ownership_pct", type: "int" },
           { header: "NPWP", key: "tax_id", width: 22 }, { header: "Mata Uang", key: "currency_code" }, { header: "Email PIC", key: "emails", width: 36 }, { header: "Aktif", key: "active" },
         ];
@@ -39,7 +39,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] 
         need("master.write");
         const { data } = await db().from("related_party").select("sap_party_number, party_name, short_name, segment, party_type, ownership_pct, pic_emails").eq("is_deleted", false).order("party_name");
         const cols: XCol[] = [
-          { header: "Nomor SAP", key: "sap", width: 14 }, { header: "Nama (dari SAP — diabaikan)", key: "name", width: 36 }, { header: "Singkatan", key: "short" },
+          { header: "BP Number", key: "sap", width: 14 }, { header: "Nama (dari SAP — diabaikan)", key: "name", width: 36 }, { header: "Singkatan", key: "short" },
           { header: "Segmen", key: "seg", width: 20 }, { header: "Tipe", key: "typ", width: 14 }, { header: "Kepemilikan (%)", key: "own" }, { header: "Email PIC", key: "email", width: 40 },
         ];
         const rows = (data ?? []).map((r) => ({ sap: r.sap_party_number, name: r.party_name, short: r.short_name, seg: r.segment ?? "", typ: r.party_type ?? "", own: r.ownership_pct ?? "", email: (r.pic_emails as string[]).join(", ") }));
@@ -73,7 +73,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] 
         const { data } = await q.order("agreement_number");
         const rows = ((data ?? []) as unknown as Facility[]).map((f) => ({ ...f, type_l: FACILITY_TYPE_LABEL[f.facility_type] }));
         const cols: XCol[] = [
-          { header: "Related Party", key: "party_name", width: 32 }, { header: "Nomor SAP", key: "sap_party_number", width: 13 }, { header: "Agreement", key: "agreement_number", width: 18 },
+          { header: "Related Party", key: "party_name", width: 32 }, { header: "BP Number", key: "sap_party_number", width: 13 }, { header: "Agreement", key: "agreement_number", width: 18 },
           { header: "Jenis", key: "type_l" }, { header: "Mata Uang", key: "currency_code" }, { header: "Plafon", key: "plafond_amount", type: "money", width: 20 },
           { header: "Outstanding", key: "outstanding_amount", type: "money", width: 20 }, { header: "Undrawn", key: "undrawn_amount", type: "money", width: 20 },
           { header: "Utilisasi", key: "utilization_pct", type: "pct" }, { header: "Margin", key: "margin_rate", type: "rate" }, { header: "Mulai", key: "start_date", type: "date" },

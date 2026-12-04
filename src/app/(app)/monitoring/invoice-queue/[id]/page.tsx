@@ -69,7 +69,7 @@ export default async function InvoiceDetail({ params }: { params: Promise<{ id: 
           <CardBody>
             <FieldGrid>
               <Field label="Nama">{q.loan_facility.related_party.party_name}</Field>
-              <Field label="Nomor SAP"><span className="font-mono">{q.loan_facility.related_party.sap_party_number}</span></Field>
+              <Field label="BP Number"><span className="font-mono">{q.loan_facility.related_party.sap_party_number}</span></Field>
               <Field label="NPWP">{q.loan_facility.related_party.tax_id}</Field>
               <Field label="Email PIC">{q.loan_facility.related_party.pic_emails.join(", ") || "—"}</Field>
             </FieldGrid>

@@ -25,7 +25,7 @@ export function RateImportDialog() {
           <div>
             <Label required>Benchmark</Label>
             <select name="benchmark_type" className={inputCls}>
-              <option value="TERM_SOFR">Term SOFR</option><option value="INDONIA">INDONIA</option><option value="LIBOR">LIBOR</option>
+              <option value="TERM_SOFR">Term SOFR</option><option value="INDONIA">INDONIA</option>
             </select>
           </div>
           <div>

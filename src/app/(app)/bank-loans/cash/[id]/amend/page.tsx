@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/ui";
 import { loadDetail } from "../../store";
 import { AmendForm } from "./form";
 
-export const metadata: Metadata = { title: "Amandemen Bank Loan Tunai" };
+export const metadata: Metadata = { title: "Amandemen Bank Loan Cash" };
 
 export default async function Amend({ params }: { params: Promise<{ id: string }> }) {
   await pageGuard("facility.write");
@@ -24,7 +24,7 @@ export default async function Amend({ params }: { params: Promise<{ id: string }
   return (
     <>
       <PageHeader
-        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Tunai", href: "/bank-loans/cash" }, { label: d.agreementNumber, href: `/bank-loans/cash/${id}` }, { label: "Amandemen" }]}
+        crumbs={[{ label: "Bank Loan", href: "/bank-loans" }, { label: "Cash", href: "/bank-loans/cash" }, { label: d.agreementNumber, href: `/bank-loans/cash/${id}` }, { label: "Amandemen" }]}
         back={`/bank-loans/cash/${id}`} title={`Amandemen ${d.agreementNumber}`}
       />
       <AmendForm facilityId={id} seen={d.lastAmendmentNo} currency={d.currency} terms={terms} today={defaultDate} closedThrough={d.closedThrough} />
