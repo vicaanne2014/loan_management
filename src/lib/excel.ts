@@ -106,7 +106,7 @@ function addSheet(
         const cell = ws.getCell(tr, ci + 1);
         const data = `${col}${first}:${col}${last}`;
         const by = group === null ? "" : ws.getColumn(groupAt + 1).letter;
-        cell.value = { formula: group === null ? `SUM(${data})` : `SUMIF(${by}${first}:${by}${last},"${group}",${data})` }; // hanya baris data (AC-EX2)
+        cell.value = { formula: group === null ? `SUM(${data})` : `SUMIF(${by}${first}:${by}${last},"${group}",${data})` };
         cell.numFmt = "#,##0.00;[Red]-#,##0.00";
       });
       ws.getRow(tr).font = { bold: true };

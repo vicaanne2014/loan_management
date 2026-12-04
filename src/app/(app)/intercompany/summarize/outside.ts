@@ -10,7 +10,6 @@ export function showsOutsideRows(sp: Record<string, string | undefined>) {
   return sp.ext !== "0" && !sp.ptype && !sp.segment && !sp.ftype && !sp.party && !sp.closable;
 }
 
-/** Baris "di luar PAMA" pada layar Fasilitas, bersumber dari Rekap Antar Anak. */
 export async function loadOutsideRows(role: Role, filter: { ccy?: string; q?: string }, asOf: string) {
   if (!ROLES.includes(role)) return [];
   const q = filter.q?.toLowerCase() ?? "";
