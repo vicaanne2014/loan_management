@@ -8,10 +8,9 @@ import { db } from "@/lib/supabase/server";
 import { FACILITY_COLS, type Facility } from "@/lib/data/cols";
 import { pendingNoi } from "@/lib/data/tasks";
 import { today } from "@/lib/today";
-import { BENCHMARK_LABEL, date, FACILITY_TYPE_LABEL, money, pct, PARTY_TYPE_LABEL } from "@/lib/format";
+import { date, FACILITY_TYPE_LABEL, money, PARTY_TYPE_LABEL } from "@/lib/format";
 import { Badge, Card, cx, Empty, LinkButton, Notice, PageHeader, StatusBadge, TableWrap } from "@/components/ui";
 import { FilterSelect, PrintButton, SearchBox, SubmitButton } from "@/components/ui/client";
-import { UtilBar } from "@/components/charts";
 import { syncClearingAction, syncNoiAction } from "../actions";
 import { loadOutsideRows, showsOutsideRows } from "../summarize/outside";
 import { CompanyGroup } from "./company-group";
@@ -37,7 +36,7 @@ function TotalCells({ rows }: { rows: Amounts[] }) {
       {KEYS.map((k) => (
         <td key={k} className="r font-semibold">{totals.map((t) => <div key={t.currency}>{`${t.currency} ${money(t[k])}`}</div>)}</td>
       ))}
-      <td colSpan={4} />
+      <td colSpan={2} />
     </>
   );
 }
@@ -59,10 +58,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
   if (sp.closable) q = q.eq("status", "ACTIVE").eq("outstanding_amount", 0).gt("total_drawn_amount", 0);
   const { data } = await q.order("agreement_number");
   const rows = (data ?? []) as unknown as Facility[];
-  const [{ data: parties }, amendments] = await Promise.all([
-    db().from("related_party").select("id, short_name, party_name").eq("is_deleted", false).order("party_name"),
-    db().from("facility_amendment").select(AMENDMENT_COLS).in("facility_id", rows.map((f) => f.id)).order("amendment_no"),
-  ]);
+  const amendments = await db().from("facility_amendment").select(AMENDMENT_COLS).in("facility_id", rows.map((f) => f.id)).order("amendment_no");
   const amendmentsOf = (id: string) => ((amendments.data ?? []) as unknown as (Amendment & { facility_id: string })[]).filter((a) => a.facility_id === id);
   const outside = showsOutsideRows(sp) ? await loadOutsideRows(s.role, { ccy: sp.ccy, q: sp.q }, today()) : [];
   const companies = [...new Set(rows.map((f) => f.related_party_id))]
@@ -105,13 +101,8 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
         <div className="mb-4 flex flex-wrap items-center gap-3 no-print">
           <Suspense><SearchBox placeholder="Cari perusahaan atau nomor agreement" /></Suspense>
           <Suspense>
-            <FilterSelect name="party" label="Perusahaan" options={(parties ?? []).map((p) => ({ value: p.id, label: p.short_name ?? p.party_name }))} />
-            <FilterSelect name="ptype" label="Tipe" options={[{ value: "SUBSIDIARY", label: "Subsidiary" }, { value: "ASSOCIATE", label: "Associate" }]} />
-            <FilterSelect name="segment" label="Segmen" options={[{ value: "MINING_CONTRACTOR", label: "Mining Contractor" }, { value: "COAL_TRADER", label: "Coal Trader" }]} />
-            <FilterSelect name="ftype" label="Jenis" options={[{ value: "REVOLVING", label: "Revolving" }, { value: "TERM_LOAN", label: "Term Loan" }]} />
             <FilterSelect name="status" label="Status" allLabel="Semua" options={["DRAFT", "ACTIVE", "EXPIRED", "CLOSED", "CANCELLED"].map((v) => ({ value: v, label: v }))} />
             <FilterSelect name="ccy" label="Mata uang" options={[{ value: "USD", label: "USD" }, { value: "IDR", label: "IDR" }]} />
-            <FilterSelect name="ext" label="Non-PAMA" allLabel="Termasuk" options={[{ value: "0", label: "Tidak termasuk" }]} />
           </Suspense>
         </div>
         <TableWrap className="border-0">
@@ -119,7 +110,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
             <thead>
               <tr>
                 <th>No. Agreement</th><th>Jenis</th><th className="r">Plafon</th><th className="r">Outstanding</th>
-                <th className="r">Undrawn</th><th>Utilisasi</th><th>Benchmark + Margin</th><th>Periode</th><th>Status</th>
+                <th className="r">Undrawn</th><th>Jatuh Tempo</th><th>Status</th>
               </tr>
             </thead>
             {companies.map(({ id, facilities }) => (
@@ -134,9 +125,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
                       <td className="r">{`${f.currency_code} ${money(f.plafond_amount)}`}</td>
                       <td className="r">{money(f.outstanding_amount)}</td>
                       <td className="r">{money(f.undrawn_amount)}</td>
-                      <td><UtilBar pct={Number(f.utilization_pct)} /></td>
-                      <td className="whitespace-nowrap">{BENCHMARK_LABEL[f.benchmark_type]} + {pct(f.margin_rate, 2)}</td>
-                      <td className="whitespace-nowrap text-[13px]">{date(f.start_date)} – {date(f.end_date)}</td>
+                      <td className="whitespace-nowrap">{date(f.end_date)}</td>
                       <td className="space-y-1">
                         <StatusBadge status={f.status} />
                         {f.status === "ACTIVE" && f.days_to_expiry < 90 && f.days_to_expiry >= 0 && <Badge tone="yellow">Jatuh tempo {f.days_to_expiry} hari</Badge>}
@@ -146,7 +135,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
                     {amendmentsOf(f.id).map((a) => (
                       <tr key={a.id} className="text-[13px] text-ink-2">
                         <td className="pl-14">└ <Link href={`/intercompany/facilities/${f.id}?tab=riwayat`} className="hover:text-pama-blue">{`Amandemen ${a.amendment_no}`}</Link></td>
-                        <td colSpan={8}>{amendmentChange(a)} · {date(a.amendment_date)}</td>
+                        <td colSpan={6}>{amendmentChange(a)} · {date(a.amendment_date)}</td>
                       </tr>
                     ))}
                   </Fragment>
@@ -163,9 +152,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
                     <td className="r">{`${x.currency} ${money(x.plafond)}`}</td>
                     <td className="r">{money(x.outstanding)}</td>
                     <td className="r">{money(x.undrawn)}</td>
-                    <td><UtilBar pct={x.utilization} /></td>
-                    <td>—</td>
-                    <td className="whitespace-nowrap text-[13px]">s.d. {date(x.maturity)}</td>
+                    <td className="whitespace-nowrap">{date(x.maturity)}</td>
                     <td className="space-y-1">
                       <StatusBadge status="ACTIVE" />
                       {x.days !== null && x.days < 0 && <Badge tone="red">Kadaluarsa</Badge>}
@@ -183,7 +170,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
                     <td className="r">{`${t.currency} ${money(t.plafond)}`}</td>
                     <td className="r">{money(t.outstanding)}</td>
                     <td className="r">{money(t.undrawn)}</td>
-                    <td colSpan={4} />
+                    <td colSpan={2} />
                   </tr>
                 ))}
               </tfoot>

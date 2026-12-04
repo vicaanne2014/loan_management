@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Decimal from "decimal.js";
-import { Download, FileText, Gauge, Hourglass, Landmark, Lock, Pencil, Plus, RefreshCw, Repeat, Trash2, Upload, Wallet } from "lucide-react";
+import { Download, FileText, Hourglass, Landmark, Lock, Pencil, Plus, RefreshCw, Repeat, Trash2, Upload, Wallet } from "lucide-react";
 import { pageGuard, hasPerm } from "@/lib/session";
 import { db } from "@/lib/supabase/server";
 import { getFacility, listTranches, listTransactions } from "@/lib/data/txn";
@@ -119,11 +118,10 @@ export default async function FacilityDetail({ params, searchParams }: {
         }
       />
 
-      <div className="mb-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-5 grid gap-4 sm:grid-cols-3">
         <StatCard label="Plafon" value={money(f.plafond_amount, 0)} caption={`${f.currency_code} · ${FACILITY_TYPE_LABEL[f.facility_type]}`} icon={<Landmark size={20} />} tone="yellow" />
-        <StatCard label="Outstanding" value={money(f.outstanding_amount, 0)} caption={`${f.open_tranches} penarikan terbuka`} icon={<Wallet size={20} />} tone="blue" />
+        <StatCard label="Outstanding" value={money(f.outstanding_amount, 0)} caption={pending ? `${f.open_tranches} penarikan terbuka · ${pending} transaksi belum diposting (tidak dihitung)` : `${f.open_tranches} penarikan terbuka`} icon={<Wallet size={20} />} tone="blue" />
         <StatCard label="Undrawn" value={money(f.undrawn_amount, 0)} caption={f.facility_type === "REVOLVING" ? "Plafon − outstanding" : "Plafon − total penarikan"} icon={<Hourglass size={20} />} tone="purple" />
-        <StatCard label="Utilisasi" value={`${Number(f.utilization_pct).toLocaleString("id-ID", { maximumFractionDigits: 2 })}%`} caption={pending ? `${pending} transaksi belum diposting (tidak dihitung)` : "Hanya transaksi terposting"} icon={<Gauge size={20} />} tone="green" />
       </div>
 
       <Tabs tabs={tabs} active={tab} />
@@ -135,18 +133,11 @@ export default async function FacilityDetail({ params, searchParams }: {
             <CardHead title="Informasi Fasilitas" />
             <CardBody>
               <FieldGrid cols={3}>
-                <Field label="Related Party"><Link href={`/master/related-parties/${f.related_party_id}`} className="text-pama-blue hover:underline">{f.party_name}</Link></Field>
-                <Field label="BP Number"><span className="font-mono">{f.sap_party_number}</span></Field>
                 <Field label="Jenis">{FACILITY_TYPE_LABEL[f.facility_type]}</Field>
-                <Field label="Benchmark">{BENCHMARK_LABEL[f.benchmark_type]}</Field>
-                <Field label="Margin berjalan">{pct(f.margin_rate, 2)} {f.margin_rate !== f.initial_margin_rate && <span className="text-muted">(awal {pct(f.initial_margin_rate, 2)})</span>}</Field>
+                <Field label="Benchmark + Margin">{BENCHMARK_LABEL[f.benchmark_type]} + {pct(f.margin_rate, 2)} {f.margin_rate !== f.initial_margin_rate && <span className="text-muted">(awal {pct(f.initial_margin_rate, 2)})</span>}</Field>
                 <Field label="Periode bunga">{f.interest_period_months} bulan · {f.day_count_basis}</Field>
                 <Field label="Periode fasilitas">{date(f.start_date)} – {date(f.end_date)}</Field>
-                <Field label="Sisa umur">{f.days_to_expiry >= 0 ? `${f.days_to_expiry} hari` : <Badge tone="red">Lewat {-f.days_to_expiry} hari</Badge>}</Field>
-                <Field label="Amandemen ke-">{f.current_amendment_no}</Field>
                 <Field label="Jatuh tempo terdekat">{f.next_due_date ? date(f.next_due_date) : "—"}</Field>
-                <Field label="Total penarikan">{money(f.total_drawn_amount)}</Field>
-                <Field label="Dibuat">{dateTime(f.created_at)} · {f.created_by ? who.get(f.created_by) : "—"}</Field>
                 {f.notes && <Field label="Catatan" className="sm:col-span-3">{f.notes}</Field>}
               </FieldGrid>
             </CardBody>
@@ -156,16 +147,13 @@ export default async function FacilityDetail({ params, searchParams }: {
             <CardBody>
               <TableWrap>
                 <table className="tbl">
-                  <thead><tr><th>Ke-</th><th>Jenis</th><th>Tanggal</th><th>Berlaku</th><th>Nilai lama → baru</th><th>Narasi</th><th>Dicatat oleh</th></tr></thead>
+                  <thead><tr><th>Ke-</th><th>Tanggal</th><th>Perubahan</th></tr></thead>
                   <tbody>
                     {amendments.map((a) => (
                       <tr key={a.id}>
                         <td className="font-semibold">{a.amendment_no}</td>
-                        <td><Badge tone={["TENOR", "AMOUNT"].includes(a.amendment_type) ? "purple" : "blue"}>{a.amendment_type}</Badge></td>
-                        <td>{date(a.amendment_date)}</td><td>{date(a.effective_from)}</td>
-                        <td className="whitespace-nowrap">{a.amendment_type === "OTHER" ? "—" : amendmentChange(a)}</td>
-                        <td className="max-w-[360px] text-[13px]">{a.narrative}</td>
-                        <td>{a.created_by ? who.get(a.created_by) : "—"}</td>
+                        <td className="whitespace-nowrap">{date(a.amendment_date)}</td>
+                        <td>{amendmentChange(a)}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -80,7 +80,7 @@ export function AmendmentForm({ facility, policyText, todayIso }: {
                 <select name="new_benchmark" className={inputCls}><option value="TERM_SOFR">Term SOFR</option><option value="INDONIA">INDONIA</option></select></div>
             </>
           )}
-          <div className="sm:col-span-2"><Label required={type === "OTHER"}>Narasi</Label><textarea name="narrative" rows={3} className={cx(inputCls, "h-auto py-2")} /></div>
+          {type === "OTHER" && <div className="sm:col-span-2"><Label required>Narasi</Label><textarea name="narrative" rows={3} required className={cx(inputCls, "h-auto py-2")} /></div>}
           <div className="sm:col-span-2"><Label required>Dokumen amandemen</Label><input type="file" name="file_amendment" required accept=".pdf,.docx" className={cx(inputCls, "py-1.5")} /></div>
         </div>
       </Card>
