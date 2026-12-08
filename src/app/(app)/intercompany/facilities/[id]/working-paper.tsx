@@ -3,12 +3,13 @@ import Decimal from "decimal.js";
 import type { Txn } from "@/lib/data/cols";
 import { date, money, pct, SOURCE_LABEL, TXN_TYPE_LABEL } from "@/lib/format";
 import { Badge, cx, Empty, StatusBadge } from "@/components/ui";
+import { InterestFormula } from "@/components/interest-formula";
 
 const SRC_TONE: Record<string, "blue" | "purple" | "green" | "gray" | "yellow" | "orange"> = {
   AUTO_PAMAFIX: "purple", AUTO_SAP: "blue", AUTO_OTC: "green", MANUAL: "yellow", MIGRATION: "gray", SYSTEM: "orange",
 };
 
-export function WorkingPaperGrid({ facilityId, txns, ccy }: { facilityId: string; txns: Txn[]; ccy: string }) {
+export function WorkingPaperGrid({ facilityId, txns, ccy, drawdowns }: { facilityId: string; txns: Txn[]; ccy: string; drawdowns?: Map<string, string> }) {
   // Total dari RECORD, bukan rentang sel (BR-44a); baris reversed & pembaliknya saling meniadakan → dikecualikan
   const live = txns.filter((t) => t.status !== "REVERSED" && t.txn_type !== "REVERSAL");
   const sum = (k: keyof Txn) => live.reduce((a, t) => a.plus(new Decimal((t[k] as string) || 0)), new Decimal(0)).toFixed(4);
@@ -41,12 +42,14 @@ export function WorkingPaperGrid({ facilityId, txns, ccy }: { facilityId: string
         <tbody>
           {txns.map((t) => {
             const href = `/intercompany/facilities/${facilityId}/transactions/${t.id}`;
+            const drawdown = t.tranche_id ? drawdowns?.get(t.tranche_id) : undefined;
             return (
               <tr key={t.id} className={cx(t.status === "REVERSED" && "reversed", (t.status === "DRAFT" || t.status === "VERIFIED") && "draft")}>
                 <td className="num">{t.line_no}</td>
                 <td>
                   {TXN_TYPE_LABEL[t.txn_type]}
                   {t.interest_base_mode === "MANUAL_OVERRIDE" && <Badge tone="red" className="ml-1">!</Badge>}
+                  {drawdown && <div className="text-muted">{drawdown}</div>}
                 </td>
                 <td>{date(t.notice_date)}</td>
                 <td>{date(t.disbursement_date)}</td>
@@ -54,7 +57,9 @@ export function WorkingPaperGrid({ facilityId, txns, ccy }: { facilityId: string
                 <td className="r num">{t.days}</td>
                 <td className="r num">{new Decimal(t.drawdown_amount).isZero() ? "—" : money(t.drawdown_amount)}</td>
                 <td className="r num">{new Decimal(t.settlement_principal).isZero() ? "—" : money(t.settlement_principal)}</td>
-                <td className="r num calc">{money(t.interest_amount)}</td>
+                <td className="r num calc">
+                  {drawdowns && !new Decimal(t.interest_amount).isZero() ? <InterestFormula txn={t} drawdown={drawdown} href={href} /> : money(t.interest_amount)}
+                </td>
                 <td className="r num calc">{money(t.wht_amount)}</td>
                 <td className="r num calc font-semibold not-italic">{money(t.total_settlement)}</td>
                 <td className="r num">{pct(t.benchmark_rate, 5)}</td>

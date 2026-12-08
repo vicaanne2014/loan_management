@@ -11,6 +11,7 @@ import { getConfig } from "@/lib/data/config";
 import { today } from "@/lib/today";
 import { daysBetween } from "@/lib/calc/engine";
 import { drawdownLabels } from "@/lib/drawdown-label";
+import { DrawdownFilter, pickedDrawdowns } from "@/components/drawdown-filter";
 import { BENCHMARK_LABEL, date, dateTime, FACILITY_TYPE_LABEL, fileSize, money, pct } from "@/lib/format";
 import {
   Badge, Card, CardBody, CardHead, cx, Empty, Field, FieldGrid, inputCls, Label, LinkButton, Notice, PageHeader, StatCard, StatusBadge, TableWrap, Tabs,
@@ -64,6 +65,9 @@ export default async function FacilityDetail({ params, searchParams }: {
   if (sp.source) txns = txns.filter((x) => x.source_flag === sp.source);
   if (sp.from) txns = txns.filter((x) => x.disbursement_date >= sp.from!);
   if (sp.to) txns = txns.filter((x) => x.disbursement_date <= sp.to!);
+  const revolving = f.facility_type === "REVOLVING";
+  const picked = revolving ? pickedDrawdowns(sp.dd, tranches) : [];
+  if (picked.length) txns = txns.filter((x) => x.tranche_id !== null && picked.includes(x.tranche_id));
 
   const facGates = (gates.data ?? []).filter((g) => !g.amendment_id);
   const gateDone = (g: string) => facGates.find((x) => x.gate_type === g && x.is_fulfilled);
@@ -234,6 +238,8 @@ export default async function FacilityDetail({ params, searchParams }: {
             </Suspense>
             <form className="flex flex-wrap items-center gap-2 text-[13.5px] text-ink-2" action={base}>
               <input type="hidden" name="tab" value="kertas-kerja" />
+              {revolving && (["type", "status", "source"] as const).map((k) => sp[k] ? <input key={k} type="hidden" name={k} value={sp[k]} /> : null)}
+              {picked.length > 0 && <input type="hidden" name="dd" value={picked.join(",")} />}
               Periode <input type="date" name="from" defaultValue={sp.from} className={cx(inputCls, "w-auto!")} /> – <input type="date" name="to" defaultValue={sp.to} className={cx(inputCls, "w-auto!")} />
               <button className="h-8 rounded-lg border border-line-strong px-3 hover:bg-canvas">Terapkan</button>
             </form>
@@ -244,7 +250,8 @@ export default async function FacilityDetail({ params, searchParams }: {
               </div>
             )}
           </div>
-          <WorkingPaperGrid facilityId={id} txns={txns} ccy={f.currency_code} />
+          {revolving && <DrawdownFilter tranches={tranches} labels={labels} picked={picked} base={base} query={sp} />}
+          <WorkingPaperGrid facilityId={id} txns={txns} ccy={f.currency_code} drawdowns={revolving ? labels : undefined} />
           <p className="mt-3 text-[12.5px] text-muted">
             Sel abu miring = dihitung sistem. Total dihitung dari record (bukan rentang sel). Baris kuning = belum diposting (tidak memengaruhi posisi).
             Transaksi terposting tidak dapat diubah — koreksi lewat reversal.
