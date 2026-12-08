@@ -17,10 +17,10 @@ export default async function AppsPage({ searchParams }: { searchParams: Promise
 
   return (
     <main
-      className="min-h-dvh bg-[#1c2c4f] bg-cover bg-center"
+      className="min-h-dvh bg-pama-blue bg-cover bg-center"
       style={{
         backgroundImage:
-          "linear-gradient(rgba(18,32,66,.62), rgba(18,32,66,.72)), url(/brand/login-bg.jpg), radial-gradient(1200px 600px at 30% 60%, #3a5186 0%, #1c2c4f 55%, #121d36 100%)",
+          "linear-gradient(rgba(0,29,102,.62), rgba(0,29,102,.72)), url(/brand/login-bg.jpg), radial-gradient(1200px 600px at 30% 60%, var(--pama-blue-700) 0%, var(--pama-blue) 100%)",
       }}
     >
       <header className="flex items-center justify-between px-6 py-4 sm:px-10">
@@ -31,7 +31,7 @@ export default async function AppsPage({ searchParams }: { searchParams: Promise
             <div className="text-[12.5px] text-white/75">{s.user.position} · {s.user.group_name}</div>
           </div>
           <form action={signOut}>
-            <button className="inline-flex items-center gap-2 rounded-lg border border-white/40 px-3 py-2 text-[14px] hover:bg-white/10">
+            <button className="inline-flex items-center gap-2 h-8 rounded-lg border border-white/40 px-3 text-[14px] hover:bg-white/10">
               <LogOut size={16} /> Keluar
             </button>
           </form>

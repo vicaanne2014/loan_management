@@ -61,7 +61,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
             <FilterSelect name="role" label="Role" options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
             <FilterSelect name="status" label="Status" options={[{ value: "active", label: "Aktif" }, { value: "inactive", label: "Nonaktif" }]} />
           </Suspense>
-          <Link href={`/admin/users?${new URLSearchParams({ ...(sp.privileged ? {} : { privileged: "1" }) })}`} className={cx("rounded-lg border px-3 py-2 text-[13.5px]", sp.privileged ? "border-pama-yellow bg-pama-yellow-50" : "border-line-strong text-ink-2")}>
+          <Link href={`/admin/users?${new URLSearchParams({ ...(sp.privileged ? {} : { privileged: "1" }) })}`} className={cx("inline-flex h-8 items-center rounded-lg border px-3 text-[13.5px]", sp.privileged ? "border-pama-yellow bg-pama-yellow-50" : "border-line-strong text-ink-2")}>
             {sp.privileged ? "✓ " : ""}Hanya pemegang izin write/approve
           </Link>
         </div>
@@ -95,7 +95,7 @@ export default async function Users({ searchParams }: { searchParams: Promise<Re
               <tbody>
                 {PERMISSIONS.map((p) => (
                   <tr key={p}><td className="font-mono text-[12px]">funding.{p}</td><td className="text-ink-2">{PERMISSION_DESC[p]}</td>
-                    {ROLES.map((r) => <td key={r} className="c">{can(r, p) ? <span className="text-pama-green">✓</span> : <span className="text-line-strong">—</span>}</td>)}</tr>
+                    {ROLES.map((r) => <td key={r} className="c">{can(r, p) ? <span className="text-pama-green">✓</span> : <span className="text-muted">—</span>}</td>)}</tr>
                 ))}
               </tbody>
             </table>

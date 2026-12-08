@@ -12,7 +12,7 @@ export function RateImportDialog() {
   return (
     <>
       <button type="button" onClick={() => ref.current?.showModal()} className={btn("warning")}><Upload size={16} /> Upload Excel</button>
-      <dialog ref={ref} className="m-auto w-[min(560px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-[#0b1a3a]/45">
+      <dialog ref={ref} className="m-auto w-[min(560px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-black/45">
         <form action={action} className="space-y-4 p-6">
           <div className="flex justify-between">
             <h2 className="text-[19px] font-semibold">Impor rate dari Excel</h2>

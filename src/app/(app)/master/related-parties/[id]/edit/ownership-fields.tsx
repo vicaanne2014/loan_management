@@ -40,7 +40,7 @@ export function OwnershipFields({ initial, subMin, ascMin }: {
           <input id="ownership_pct" name="ownership_pct" inputMode="decimal" className={inputCls} value={own} onChange={(e) => setOwn(e.target.value)} placeholder="99.99" />
         </div>
       </div>
-      {warn && <div className="rounded-lg border border-[#f1dd8e] bg-pama-yellow-50 px-3 py-2 text-[13px] text-[#6f5500]">⚠️ {warn} Peringatan ini tidak memblokir penyimpanan.</div>}
+      {warn && <div className="rounded-lg border border-pama-yellow-100 bg-pama-yellow-50 px-3 py-2 text-[13px] text-pama-yellow-700">⚠️ {warn} Peringatan ini tidak memblokir penyimpanan.</div>}
     </div>
   );
 }

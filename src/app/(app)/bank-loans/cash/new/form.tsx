@@ -48,7 +48,7 @@ export function CashFacilityForm({ banks, edit }: { banks: { id: string; name: s
         <Notice tone="gray">Fasilitas disimpan sebagai DRAFT. Unggah dokumen persetujuan dan konfirmasi di halaman detailnya.</Notice>
         <div className="mt-4"><Label>Catatan</Label><textarea name="notes" defaultValue={v.notes} rows={2} className={cx(inputCls, "h-auto py-2")} /></div>
       </Card>
-      {state?.error && <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
+      {state?.error && <div role="alert" className="rounded-lg border border-pama-red-100 bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
       <div className="flex justify-end gap-2"><LinkButton href={edit ? `/bank-loans/cash/${edit.id}` : "/bank-loans/cash"} variant="outline">Batal</LinkButton><SubmitButton pending={pending}>Simpan</SubmitButton></div>
     </form>
   );

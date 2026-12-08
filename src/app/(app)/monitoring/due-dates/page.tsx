@@ -123,7 +123,7 @@ export default async function DueDates({ searchParams }: { searchParams: Promise
                     <td>{r.party}</td>
                     <td className="text-[13px] text-ink-2">{r.what}</td>
                     <td>{date(r.due)}</td>
-                    <td className={cx("num font-medium", r.days < 0 ? "text-pama-red" : r.days <= 14 ? "text-pama-yellow-600" : "text-ink-2")}>{r.days < 0 ? `+${-r.days} hari` : `H-${r.days}`}</td>
+                    <td className={cx("num font-medium", r.days < 0 ? "text-pama-red" : r.days <= 14 ? "text-pama-yellow-700" : "text-ink-2")}>{r.days < 0 ? `+${-r.days} hari` : `H-${r.days}`}</td>
                     <td className="r">{r.amount === null ? <Badge tone="yellow">Menunggu rate</Badge> : `${r.ccy} ${money(r.amount)}`}</td>
                     <td>{r.kind === "Intercompany" ? (r.reminded ? <Badge tone="green">Terkirim</Badge> : <Badge>Belum</Badge>) : "—"}</td>
                   </tr>

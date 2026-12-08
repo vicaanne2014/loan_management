@@ -1,53 +1,72 @@
 @import "tailwindcss";
 
 /* =============================================================================
-   TOKEN DESAIN — mengikuti tampilan PamaFix (screenshot referensi di docs/screen shot).
-   Ganti nilai di sini bila ada kode warna / aset resmi PAMA; seluruh layar mengikuti.
+   TOKEN DESAIN — mengikuti design/DESIGN_SYSTEM.md dan design/design-tokens.json.
    ============================================================================= */
 :root {
-  --pama-blue: #0b3d91;        /* tombol utama (Login, Approve, Create) */
-  --pama-blue-700: #082e6e;
-  --pama-blue-600: #0f4bb0;
-  --pama-blue-100: #dde7f8;
-  --pama-blue-50: #eaf0fb;     /* latar menu aktif sidebar, ikon pastel */
-  --pama-yellow: #e5b200;      /* tombol Revise / Upload */
-  --pama-yellow-600: #c99a00;
-  --pama-yellow-50: #fdf6d8;
-  --pama-red: #c0161f;         /* tombol Reject */
-  --pama-red-50: #fdebec;
-  --pama-green: #2e9e4f;
-  --pama-green-50: #e7f6ec;
-  --pama-purple: #6b2fb3;
-  --pama-purple-50: #f1e9fb;
-  --pama-orange: #d9661a;
-  --pama-orange-50: #fdefe4;
+  --pama-blue: #001d66;
+  --pama-blue-700: #10239e;
+  --pama-blue-100: #bae0ff;
+  --pama-blue-50: #e6f4ff;
+  --pama-yellow: #ffc53d;
+  --pama-yellow-600: #faad14;
+  --pama-yellow-700: #874d00;
+  --pama-yellow-100: #ffe58f;
+  --pama-yellow-50: #fffbe6;
+  --pama-red: #cf1322;
+  --pama-red-100: #ffa39e;
+  --pama-red-50: #fff1f0;
+  --pama-green: #237804;
+  --pama-green-100: #b7eb8f;
+  --pama-green-50: #f6ffed;
+  --pama-magenta: #c41d7f;
+  --pama-magenta-100: #ffadd2;
+  --pama-magenta-50: #fff0f6;
+  --pama-purple: #531dab;
+  --pama-purple-100: #d3adf7;
+  --pama-purple-50: #f9f0ff;
+  --pama-orange: #ad4e00;
+  --pama-orange-100: #ffd591;
+  --pama-orange-50: #fff7e6;
 
   --surface: #ffffff;
-  --canvas: #f4f5f7;           /* latar area konten */
-  --line: #e6e8ec;
-  --line-strong: #d5d9e0;
-  --ink: #1d2433;
-  --ink-2: #4a5263;
-  --muted: #7b8394;
-  --calc: #f3f6fb;             /* sel hasil hitung sistem */
+  --canvas: #f5f5f5;
+  --line: rgba(0, 0, 0, 0.06);
+  --line-strong: rgba(0, 0, 0, 0.15);
+  --ink: rgba(0, 0, 0, 0.88);
+  --ink-2: rgba(0, 0, 0, 0.65);
+  --muted: rgba(0, 0, 0, 0.65);
+  --placeholder: rgba(0, 0, 0, 0.55);
+  --focus: #1677ff;
+  --nav-sub: #b5f5ec;
+  --head: #fafafa;
+  --calc: #f0f5ff;
 }
 
 @theme inline {
   --color-pama-blue: var(--pama-blue);
   --color-pama-blue-700: var(--pama-blue-700);
-  --color-pama-blue-600: var(--pama-blue-600);
   --color-pama-blue-100: var(--pama-blue-100);
   --color-pama-blue-50: var(--pama-blue-50);
   --color-pama-yellow: var(--pama-yellow);
   --color-pama-yellow-600: var(--pama-yellow-600);
+  --color-pama-yellow-700: var(--pama-yellow-700);
+  --color-pama-yellow-100: var(--pama-yellow-100);
   --color-pama-yellow-50: var(--pama-yellow-50);
   --color-pama-red: var(--pama-red);
+  --color-pama-red-100: var(--pama-red-100);
   --color-pama-red-50: var(--pama-red-50);
   --color-pama-green: var(--pama-green);
+  --color-pama-green-100: var(--pama-green-100);
   --color-pama-green-50: var(--pama-green-50);
+  --color-pama-magenta: var(--pama-magenta);
+  --color-pama-magenta-100: var(--pama-magenta-100);
+  --color-pama-magenta-50: var(--pama-magenta-50);
   --color-pama-purple: var(--pama-purple);
+  --color-pama-purple-100: var(--pama-purple-100);
   --color-pama-purple-50: var(--pama-purple-50);
   --color-pama-orange: var(--pama-orange);
+  --color-pama-orange-100: var(--pama-orange-100);
   --color-pama-orange-50: var(--pama-orange-50);
   --color-surface: var(--surface);
   --color-canvas: var(--canvas);
@@ -56,10 +75,17 @@
   --color-ink: var(--ink);
   --color-ink-2: var(--ink-2);
   --color-muted: var(--muted);
+  --color-placeholder: var(--placeholder);
+  --color-nav-sub: var(--nav-sub);
+  --color-head: var(--head);
   --color-calc: var(--calc);
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
-  --radius-card: 12px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  --radius-card: 6px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-xl: 6px;
+  --radius-2xl: 8px;
 }
 
 html { color-scheme: light; }
@@ -67,40 +93,43 @@ body {
   background: var(--canvas);
   color: var(--ink);
   font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 22px;
   -webkit-font-smoothing: antialiased;
 }
 
 .num { font-variant-numeric: tabular-nums; }
 
-:focus-visible { outline: 2px solid var(--pama-blue-600); outline-offset: 2px; border-radius: 4px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.nav-dark :focus-visible { outline-color: var(--pama-yellow); outline-offset: -2px; border-radius: 8px; }
 
 /* Tabel standar PamaFix: header tebal, garis tipis, tanpa zebra */
-.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; line-height: 20px; }
+.tbl th, .tbl td { font-size: inherit; line-height: inherit; }
+.tbl td *:not(dialog, dialog *) { font-size: inherit; }
 .tbl thead th {
-  text-align: left; font-weight: 600; color: var(--ink); background: #fbfbfc;
-  padding: 12px 14px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  text-align: left; font-weight: 600; color: var(--ink); background: var(--head);
+  padding: 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
 }
-.tbl tbody td { padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
-.tbl tbody tr:hover td { background: #fafbfd; }
-.tbl tfoot td { padding: 12px 14px; font-weight: 700; background: #f7f8fa; border-top: 1px solid var(--line-strong); }
+.tbl tbody td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl tbody tr:hover td { background: var(--head); }
+.tbl tfoot td { padding: 8px; font-weight: 600; background: var(--head); border-top: 1px solid var(--line-strong); }
 .tbl .r { text-align: right; font-variant-numeric: tabular-nums; }
 .tbl .c { text-align: center; }
-.tbl.tbl-tight { font-size: 13px; }
-.tbl.tbl-tight th, .tbl.tbl-tight td { padding-left: 8px; padding-right: 8px; }
+.tbl.tbl-tight { font-size: 12px; }
 @media print {
-  .tbl.tbl-tight { font-size: 10px; }
+  .tbl.tbl-tight { font-size: 10px; line-height: 14px; }
   .tbl.tbl-tight th, .tbl.tbl-tight td { padding-left: 3px; padding-right: 3px; white-space: normal; }
 }
 
 /* Kertas kerja: kolom bergrup seperti working paper Excel */
-.wp { font-size: 12.5px; }
-.wp thead th { padding: 8px 10px; font-size: 12px; }
+.wp thead th { padding: 8px 10px; }
 .wp thead tr.grp th { background: var(--pama-blue); color: #fff; text-align: center; border-bottom: 0; }
-.wp thead tr.grp th.blank { background: #fbfbfc; }
+.wp thead tr.grp th.blank { background: var(--head); }
 .wp tbody td { padding: 8px 10px; white-space: nowrap; }
 .wp td.calc { background: var(--calc); font-style: italic; color: var(--ink-2); }
 .wp tr.reversed td { text-decoration: line-through; opacity: .55; }
-.wp tr.draft td { background: #fffdf3; }
+.wp tr.draft td { background: var(--pama-yellow-50); }
 
 /* Struk jejak perhitungan — elemen khas LMS */
 .tape {
@@ -113,6 +142,7 @@ body {
 
 @media print {
   .no-print { display: none !important; }
+  @page { margin: 10mm; }
   body { background: #fff; }
   .print-full { margin: 0 !important; padding: 0 !important; }
 }

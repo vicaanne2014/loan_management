@@ -15,7 +15,7 @@ export function DocumentsCard({ facilityId, documents, editable, upload, remove 
       <CardHead title="Lampiran" sub={editable ? "Borrowing Approval dan BOC Approval wajib ada sebelum konfirmasi. Dokumen perjanjian boleh menyusul sebelum konfirmasi." : "Dokumen hanya bisa diubah selama fasilitas masih DRAFT oleh pengguna yang berhak."} />
       <CardBody>
         {editable && missing.length > 0 && (
-          <p className="mb-3 text-[13.5px] text-pama-yellow-600">Belum ada: {missing.map((c) => DOCUMENT_CATEGORIES[c]).join(", ")}.</p>
+          <p className="mb-3 text-[13.5px] text-pama-yellow-700">Belum ada: {missing.map((c) => DOCUMENT_CATEGORIES[c]).join(", ")}.</p>
         )}
         <TableWrap>
           <table className="tbl">

@@ -49,7 +49,7 @@ export default async function RelatedPartiesPage({ searchParams }: { searchParam
         title="Related Party"
         actions={
           <>
-            <a href={`/api/export/related-parties?${new URLSearchParams(sp as Record<string, string>).toString()}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas">
+            <a href={`/api/export/related-parties?${new URLSearchParams(sp as Record<string, string>).toString()}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas">
               <Download size={16} /> Download
             </a>
             {canWrite && (
@@ -84,7 +84,7 @@ export default async function RelatedPartiesPage({ searchParams }: { searchParam
             <FilterSelect name="segment" label="Segmen" options={[{ value: "MINING_CONTRACTOR", label: "Mining Contractor" }, { value: "COAL_TRADER", label: "Coal Trader" }]} />
             <FilterSelect name="status" label="Status" allLabel="Aktif" options={[{ value: "inactive", label: "Nonaktif" }, { value: "all", label: "Semua" }]} />
           </Suspense>
-          <Link href={qs({ incomplete: sp.incomplete ? undefined : "1", page: undefined })} className={cx("rounded-lg border px-3 py-2 text-[13.5px]", sp.incomplete ? "border-pama-yellow bg-pama-yellow-50 text-[#8a6a00]" : "border-line-strong text-ink-2 hover:bg-canvas")}>
+          <Link href={qs({ incomplete: sp.incomplete ? undefined : "1", page: undefined })} className={cx("inline-flex h-8 items-center rounded-lg border px-3 text-[13.5px]", sp.incomplete ? "border-pama-yellow bg-pama-yellow-50 text-pama-yellow-700" : "border-line-strong text-ink-2 hover:bg-canvas")}>
             {sp.incomplete ? "✓ " : ""}Hanya atribut belum lengkap
           </Link>
         </div>

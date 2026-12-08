@@ -17,7 +17,7 @@ const DEMO = [
 const DEMO_PASSWORD = "Pama@2026!";
 
 const field =
-  "h-11 w-full rounded-lg border border-line-strong bg-white px-4 text-[15px] text-ink placeholder:text-muted focus:border-pama-blue focus:outline-none focus:ring-2 focus:ring-pama-blue/30";
+  "h-10 w-full rounded-lg border border-line-strong bg-white px-4 text-[15px] text-ink placeholder:text-muted focus:border-pama-blue focus:outline-none focus:ring-2 focus:ring-pama-blue/30";
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(signIn, undefined);
@@ -48,9 +48,9 @@ export function LoginForm() {
           </div>
         </div>
         {state?.error && (
-          <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-3 py-2 text-[13.5px] text-pama-red">{state.error}</div>
+          <div role="alert" className="rounded-lg border border-pama-red-100 bg-pama-red-50 px-3 py-2 text-[13.5px] text-pama-red">{state.error}</div>
         )}
-        <button type="submit" disabled={pending} className={cx(btn("primary"), "h-11 w-full text-[15px]")}>
+        <button type="submit" disabled={pending} className={cx(btn("primary", "lg"), "w-full")}>
           {pending && <Loader2 size={16} className="animate-spin" />} {pending ? "Memeriksa akun…" : "Login"}
         </button>
       </form>

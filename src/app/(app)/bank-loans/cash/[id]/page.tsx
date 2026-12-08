@@ -143,7 +143,7 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
                     const [label, tone] = PERIOD_STATUS[p.status] ?? [p.status, "gray" as const];
                     return (
                       <tr key={p.start}>
-                        <td className="text-[13px]">{date(p.start)} – {date(p.end)}{p.warnings.map((w) => <div key={w} className="text-pama-yellow-600">{w}</div>)}</td>
+                        <td className="text-[13px]">{date(p.start)} – {date(p.end)}{p.warnings.map((w) => <div key={w} className="text-pama-yellow-700">{w}</div>)}</td>
                         <td className="r">{p.benchmarkRate === null ? "—" : pct(p.benchmarkRate, 4)}</td>
                         <td className="r">{p.interest === null ? "—" : pct(p.effectiveRate, 4)}</td>
                         <td className="r">{p.days}</td>

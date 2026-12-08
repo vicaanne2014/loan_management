@@ -80,7 +80,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         )}
 
         {sees.has("W8") && (
-          <Card className={cx(sees.has("W3") ? "xl:col-span-2" : "xl:col-span-5", d.overdue.length > 0 && "border-[#f5c2c5]")}>
+          <Card className={cx(sees.has("W3") ? "xl:col-span-2" : "xl:col-span-5", d.overdue.length > 0 && "border-pama-red-100")}>
             <CardHead
               title={<span className="flex items-center gap-2">{d.overdue.length > 0 && <AlertTriangle size={18} className="text-pama-red" />} Overdue</span>}
               sub="Periode bunga berakhir tanpa pelunasan / rollover"
@@ -88,7 +88,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             />
             <CardBody>
               {d.overdue.length === 0 ? (
-                <div className="rounded-lg bg-pama-green-50 px-4 py-6 text-center text-[14px] text-[#1f6e37]">Tidak ada keterlambatan.</div>
+                <div className="rounded-lg bg-pama-green-50 px-4 py-6 text-center text-[14px] text-pama-green">Tidak ada keterlambatan.</div>
               ) : (
                 <ul className="divide-y divide-line">
                   {d.overdue.map((o) => (

@@ -95,7 +95,7 @@ export default async function FacilityDetail({ params, searchParams }: {
         actions={
           <>
             {f.status !== "DRAFT" && (
-              <a href={`/api/export/working-paper/${id}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Download</a>
+              <a href={`/api/export/working-paper/${id}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Download</a>
             )}
             {f.status === "DRAFT" && canWrite && (
               <>
@@ -169,7 +169,7 @@ export default async function FacilityDetail({ params, searchParams }: {
                 <form action={uploadDocument} className="mb-5 flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-line-strong p-4">
                   <input type="hidden" name="entityType" value="FACILITY" /><input type="hidden" name="entityId" value={id} /><input type="hidden" name="back" value={historyBack} />
                   <div><Label>Kategori</Label>
-                    <select name="category" className={cx(inputCls, "w-auto")}><option value="AGREEMENT">Perjanjian</option><option value="SUPPORTING">Pendukung</option></select></div>
+                    <select name="category" className={cx(inputCls, "w-auto!")}><option value="AGREEMENT">Perjanjian</option><option value="SUPPORTING">Pendukung</option></select></div>
                   <div className="min-w-[260px] flex-1"><Label>Berkas</Label><input type="file" name="file" required accept=".pdf,.docx,.xlsx,.png,.jpg,.jpeg" className={cx(inputCls, "py-1.5")} /></div>
                   <SubmitButton variant="warning"><Upload size={15} /> Unggah</SubmitButton>
                 </form>
@@ -232,10 +232,10 @@ export default async function FacilityDetail({ params, searchParams }: {
               <FilterSelect name="status" label="Status" options={["DRAFT", "VERIFIED", "POSTED", "REVERSED"].map((v) => ({ value: v, label: v }))} />
               <FilterSelect name="source" label="Sumber" options={[{ value: "AUTO_PAMAFIX", label: "PamaFix PTP" }, { value: "AUTO_SAP", label: "SAP" }, { value: "MANUAL", label: "Manual" }, { value: "MIGRATION", label: "Migrasi" }, { value: "SYSTEM", label: "Sistem" }]} />
             </Suspense>
-            <form className="flex items-center gap-2 text-[13.5px] text-ink-2" action={base}>
+            <form className="flex flex-wrap items-center gap-2 text-[13.5px] text-ink-2" action={base}>
               <input type="hidden" name="tab" value="kertas-kerja" />
-              Periode <input type="date" name="from" defaultValue={sp.from} className={cx(inputCls, "w-auto")} /> – <input type="date" name="to" defaultValue={sp.to} className={cx(inputCls, "w-auto")} />
-              <button className="h-10 rounded-lg border border-line-strong px-3 hover:bg-canvas">Terapkan</button>
+              Periode <input type="date" name="from" defaultValue={sp.from} className={cx(inputCls, "w-auto!")} /> – <input type="date" name="to" defaultValue={sp.to} className={cx(inputCls, "w-auto!")} />
+              <button className="h-8 rounded-lg border border-line-strong px-3 hover:bg-canvas">Terapkan</button>
             </form>
             {canTxn && f.status === "ACTIVE" && (
               <div className="ml-auto flex gap-2">
@@ -262,7 +262,7 @@ export default async function FacilityDetail({ params, searchParams }: {
                 const locked = g === "BOC" && !gateDone("BORROWING");
                 const gAtts = atts.filter((a) => a.entity_id === id && a.category === (g === "BOC" ? "BOC_APPROVAL" : "BORROWING_APPROVAL"));
                 return (
-                  <div key={g} className={cx("rounded-xl border p-4", done ? "border-[#bfe5cb] bg-pama-green-50/40" : "border-line")}>
+                  <div key={g} className={cx("rounded-xl border p-4", done ? "border-pama-green-100 bg-pama-green-50/40" : "border-line")}>
                     <div className="flex items-center justify-between">
                       <div className="font-semibold">Langkah {i + 1} — {g === "BOC" ? "BoC Approval" : "Borrowing Approval"}</div>
                       {done ? <Badge tone="green">✅ Terpenuhi</Badge> : locked ? <Badge><Lock size={12} /> Terkunci</Badge> : <Badge tone="yellow">⏳ Belum</Badge>}

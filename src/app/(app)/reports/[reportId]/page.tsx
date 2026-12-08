@@ -41,7 +41,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
       <PageHeader crumbs={[{ label: "Laporan" }, { label: def.id }]} title={`${def.id} — ${def.name}`}
         actions={res && (
           <>
-            {def.formats.includes("xlsx") && <a href={`/api/export/report/${def.id}?${qs}`} className="inline-flex h-10 items-center gap-2 rounded-lg bg-pama-green px-4 text-[14px] font-medium text-white hover:brightness-95"><Download size={16} /> Excel</a>}
+            {def.formats.includes("xlsx") && <a href={`/api/export/report/${def.id}?${qs}`} className="inline-flex h-8 items-center gap-2 rounded-lg bg-pama-green px-4 text-[14px] font-medium text-white hover:brightness-95"><Download size={16} /> Excel</a>}
             {def.formats.includes("pdf") && <PrintButton label="PDF" />}
           </>
         )} />
@@ -53,16 +53,16 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
             <div className="min-w-[220px]"><Label required={def.required?.includes("facility")}>Fasilitas</Label>
               <select name="facility" defaultValue={sp.facility} className={inputCls}><option value="">— pilih —</option>{(facs ?? []).map((x) => <option key={x.id} value={x.id}>{x.agreement_number}</option>)}</select></div>
           )}
-          {def.filters.includes("from") && <div><Label required={def.required?.includes("from")}>Dari</Label><input type="date" name="from" defaultValue={sp.from} className={cx(inputCls, "w-auto")} /></div>}
-          {def.filters.includes("to") && <div><Label required={def.required?.includes("to")}>Sampai</Label><input type="date" name="to" defaultValue={sp.to} className={cx(inputCls, "w-auto")} /></div>}
-          {def.filters.includes("asOf") && <div><Label>Posisi per</Label><input type="date" name="asOf" defaultValue={sp.asOf ?? today()} className={cx(inputCls, "w-auto")} /></div>}
+          {def.filters.includes("from") && <div><Label required={def.required?.includes("from")}>Dari</Label><input type="date" name="from" defaultValue={sp.from} className={cx(inputCls, "w-auto!")} /></div>}
+          {def.filters.includes("to") && <div><Label required={def.required?.includes("to")}>Sampai</Label><input type="date" name="to" defaultValue={sp.to} className={cx(inputCls, "w-auto!")} /></div>}
+          {def.filters.includes("asOf") && <div><Label>Posisi per</Label><input type="date" name="asOf" defaultValue={sp.asOf ?? today()} className={cx(inputCls, "w-auto!")} /></div>}
           {def.filters.includes("party") && (
             <div className="min-w-[220px]"><Label>Related party</Label>
               <select name="party" defaultValue={sp.party} className={inputCls}><option value="">Semua</option>{(parties ?? []).map((p) => <option key={p.id} value={p.id}>{p.party_name}</option>)}</select></div>
           )}
-          {def.filters.includes("ccy") && <div><Label required={def.required?.includes("ccy")}>Mata uang</Label><select name="ccy" defaultValue={sp.ccy} className={cx(inputCls, "w-auto")}><option value="">Semua</option><option>USD</option><option>IDR</option></select></div>}
-          {def.filters.includes("status") && <div><Label>Status</Label><select name="status" defaultValue={sp.status} className={cx(inputCls, "w-auto")}><option value="">Semua</option><option value="ACTIVE">Aktif</option><option value="DRAFT">Draft</option><option value="CLOSED">Ditutup</option></select></div>}
-          <button className="h-10 rounded-lg bg-pama-blue px-5 text-[14px] font-medium text-white hover:bg-pama-blue-700">Jalankan</button>
+          {def.filters.includes("ccy") && <div><Label required={def.required?.includes("ccy")}>Mata uang</Label><select name="ccy" defaultValue={sp.ccy} className={cx(inputCls, "w-auto!")}><option value="">Semua</option><option>USD</option><option>IDR</option></select></div>}
+          {def.filters.includes("status") && <div><Label>Status</Label><select name="status" defaultValue={sp.status} className={cx(inputCls, "w-auto!")}><option value="">Semua</option><option value="ACTIVE">Aktif</option><option value="DRAFT">Draft</option><option value="CLOSED">Ditutup</option></select></div>}
+          <button className="h-8 rounded-lg bg-pama-blue px-5 text-[14px] font-medium text-white hover:bg-pama-blue-700">Jalankan</button>
         </form>
         {sp.run === "1" && missing.length > 0 && <p className="mt-3 text-[13px] text-pama-red">Isi filter wajib: {missing.join(", ")}.</p>}
       </Card>

@@ -35,7 +35,7 @@ export default async function NonCashAgreements({ searchParams }: { searchParams
         title="Fasilitas Non-Cash"
         actions={
           <>
-            <a href={`/api/export/bank-noncash?${query}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
+            <a href={`/api/export/bank-noncash?${query}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
             <PrintButton label="PDF" />
             {hasPerm(s, "facility.write") && <LinkButton href="/bank-loans/noncash-agreements/new"><Plus size={16} /> Fasilitas Baru</LinkButton>}
           </>
@@ -67,7 +67,7 @@ export default async function NonCashAgreements({ searchParams }: { searchParams
                   </>
                 }>
                 {own.map((r) => (
-                  <tr key={r.id} className={cx(r.status === "DRAFT" && "[&>td]:bg-[#fafafa] text-ink-2")}>
+                  <tr key={r.id} className={cx(r.status === "DRAFT" && "[&>td]:bg-head text-ink-2")}>
                     <td className="pl-9"><Link href={`/bank-loans/noncash-agreements/${r.id}`} className="font-semibold text-pama-blue hover:underline">{r.agreementNumber}</Link></td>
                     <td>{typeLabel(r.type)}</td>
                     <td className="r">{`${r.currency} ${money(r.plafond)}`}</td>

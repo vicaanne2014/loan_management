@@ -30,7 +30,7 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader crumbs={[{ label: "Administrasi" }, { label: "Jejak Audit" }]} title="Jejak Audit"
-        actions={<a href={`/api/export/report/RPT-13?from=${sp.from ?? "2020-01-01"}&to=${sp.to ?? "2099-12-31"}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Download</a>} />
+        actions={<a href={`/api/export/report/RPT-13?from=${sp.from ?? "2020-01-01"}&to=${sp.to ?? "2099-12-31"}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Download</a>} />
       <div className="mb-5"><Notice tone="blue">Dicatat otomatis oleh trigger basis data (AM-9) — bukan kode manual, sehingga tidak ada perubahan yang lolos. Tidak dapat diubah atau dihapus oleh siapa pun, termasuk System Admin.</Notice></div>
       <Card className="p-5">
         <form className="mb-4 flex flex-wrap items-end gap-3" action="/admin/audit-log">
@@ -40,11 +40,11 @@ export default async function AuditLog({ searchParams }: { searchParams: Promise
           </Suspense>
           <input name="who" defaultValue={sp.who} placeholder="Nama user" className={cx(inputCls, "w-44")} />
           <input name="q" defaultValue={sp.q} placeholder="ID entitas" className={cx(inputCls, "w-44")} />
-          <input type="date" name="from" defaultValue={sp.from} className={cx(inputCls, "w-auto")} />
-          <input type="date" name="to" defaultValue={sp.to} className={cx(inputCls, "w-auto")} />
+          <input type="date" name="from" defaultValue={sp.from} className={cx(inputCls, "w-auto!")} />
+          <input type="date" name="to" defaultValue={sp.to} className={cx(inputCls, "w-auto!")} />
           {sp.entity && <input type="hidden" name="entity" value={sp.entity} />}
           {sp.action && <input type="hidden" name="action" value={sp.action} />}
-          <button className="h-10 rounded-lg border border-line-strong px-4 text-[14px] hover:bg-canvas">Terapkan</button>
+          <button className="h-8 rounded-lg border border-line-strong px-4 text-[14px] hover:bg-canvas">Terapkan</button>
         </form>
         <TableWrap className="border-0">
           <table className="tbl text-[13px]">

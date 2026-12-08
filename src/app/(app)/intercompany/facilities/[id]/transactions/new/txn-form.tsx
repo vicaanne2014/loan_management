@@ -190,7 +190,7 @@ export function TxnForm({ facility, tranches, todayIso, initialType, initialTran
           <div className="sm:col-span-2"><Label>Catatan</Label><input name="remarks" className={inputCls} /></div>
         </div>
 
-        {state?.error && <div role="alert" className="mt-5 rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
+        {state?.error && <div role="alert" className="mt-5 rounded-lg border border-pama-red-100 bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
         <div className="mt-6 flex justify-end gap-2 border-t border-line pt-5">
           <LinkButton href={`/intercompany/facilities/${facility.id}?tab=kertas-kerja`} variant="outline">Batal</LinkButton>
           <SubmitButton disabled={!preview?.ok} pendingText="Menyimpan…">Simpan Draft</SubmitButton>
@@ -207,7 +207,7 @@ export function TxnForm({ facility, tranches, todayIso, initialType, initialTran
             <ul className="mt-3 space-y-1.5">{preview.errors.map((e) => <li key={e} className="rounded-md bg-pama-red-50 px-3 py-2 text-[13px] text-pama-red">{e}</li>)}</ul>
           ) : null}
           {preview?.warnings?.length ? (
-            <ul className="mt-3 space-y-1.5">{preview.warnings.map((w) => <li key={w} className="flex gap-2 rounded-md bg-pama-yellow-50 px-3 py-2 text-[13px] text-[#6f5500]"><AlertTriangle size={15} className="mt-0.5 shrink-0" />{w}</li>)}</ul>
+            <ul className="mt-3 space-y-1.5">{preview.warnings.map((w) => <li key={w} className="flex gap-2 rounded-md bg-pama-yellow-50 px-3 py-2 text-[13px] text-pama-yellow-700"><AlertTriangle size={15} className="mt-0.5 shrink-0" />{w}</li>)}</ul>
           ) : null}
           {c && preview?.base && preview.rate && (
             <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-[13.5px]">

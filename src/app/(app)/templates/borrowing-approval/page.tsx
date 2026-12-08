@@ -8,11 +8,11 @@ export const metadata: Metadata = { title: "Template Borrowing Approval" };
 /** Template default Borrowing Approval — dicetak ke PDF dari browser. Isi final mengikuti format Legal PAMA. */
 export default async function BorrowingTemplate() {
   await requireSession();
-  const blank = <span className="inline-block min-w-[200px] border-b border-dotted border-ink align-bottom">&nbsp;</span>;
+  const blank = <span className="inline-block min-w-[min(200px,100%)] border-b border-dotted border-ink align-bottom">&nbsp;</span>;
   return (
     <div className="mx-auto max-w-[820px]">
       <div className="mb-4 flex justify-end gap-2 no-print"><PrintButton label="Cetak / Simpan PDF" /></div>
-      <article className="rounded-xl border border-line bg-white p-12 text-[14.5px] leading-7 print:border-0 print:p-0">
+      <article className="rounded-xl border border-line bg-white p-4 sm:p-12 text-[14.5px] leading-7 print:border-0 print:p-0">
         <header className="mb-8 flex items-center gap-4 border-b-2 border-pama-blue pb-4">
           <PamaMark size={56} />
           <div>
@@ -22,7 +22,8 @@ export default async function BorrowingTemplate() {
         </header>
         <p>Nomor: {blank}</p>
         <p className="mt-4">Yang bertanda tangan di bawah ini, Direksi {blank} (“<b>Peminjam</b>”), dengan ini menyetujui untuk menerima fasilitas pinjaman antar perusahaan dari <b>PT Pamapersada Nusantara</b> (“<b>Pemberi Pinjaman</b>”) dengan ketentuan pokok:</p>
-        <table className="my-6 w-full border-collapse text-[14px]">
+        <div className="my-6 overflow-x-auto print:overflow-visible">
+        <table className="w-full border-collapse text-[14px]">
           <tbody>
             {[
               ["Jenis fasilitas", "Revolving / Term Loan"],
@@ -37,8 +38,9 @@ export default async function BorrowingTemplate() {
             ))}
           </tbody>
         </table>
+        </div>
         <p>Persetujuan ini menjadi prasyarat pencatatan fasilitas pada Loan Management System PAMA dan wajib dilampirkan bersama persetujuan Dewan Komisaris (BoC Approval) PAMA.</p>
-        <div className="mt-14 grid grid-cols-2 gap-10 text-center">
+        <div className="mt-14 grid grid-cols-2 gap-4 text-center sm:gap-10">
           {["Direktur Utama", "Direktur Keuangan"].map((r) => (
             <div key={r}>
               <div>{blank}</div>

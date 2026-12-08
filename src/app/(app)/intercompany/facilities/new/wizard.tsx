@@ -148,9 +148,9 @@ export function FacilityWizard({ draftKey, parties, policyText, seq, year, today
           </CardBody>
         </Card>
 
-        <dialog ref={policyRef} className="m-auto w-[min(560px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-[#0b1a3a]/45">
+        <dialog ref={policyRef} className="m-auto w-[min(560px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-black/45">
           <div className="p-6">
-            <div className="mb-3 flex items-center gap-3"><ShieldAlert className="text-pama-yellow-600" /><h2 className="text-[19px] font-semibold">Ketentuan Anggaran Dasar PAMA</h2></div>
+            <div className="mb-3 flex items-center gap-3"><ShieldAlert className="text-pama-yellow-700" /><h2 className="text-[19px] font-semibold">Ketentuan Anggaran Dasar PAMA</h2></div>
             <p className="text-[14.5px] leading-relaxed text-ink-2">{policyText}</p>
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" className={btn("outline")} onClick={() => { setBocOk(false); setPolicyAck(false); policyRef.current?.close(); }}>Batal</button>
@@ -221,7 +221,7 @@ export function FacilityWizard({ draftKey, parties, policyText, seq, year, today
             <Uploader draftKey={draftKey} category="AGREEMENT" files={files.AGREEMENT} onAdd={add("AGREEMENT")} label="Unggah perjanjian" />
             <div><Label>Catatan</Label><textarea name="notes" rows={2} className={cx(inputCls, "h-auto py-2")} /></div>
 
-            {state?.error && <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
+            {state?.error && <div role="alert" className="rounded-lg border border-pama-red-100 bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
             <div className="flex flex-wrap justify-between gap-2 border-t border-line pt-5">
               <button type="button" className={btn("outline")} onClick={() => setStep(2)}>Kembali</button>
               <div className="flex gap-2">

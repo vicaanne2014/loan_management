@@ -54,7 +54,7 @@ export function AmendmentForm({ facility, policyText, todayIso }: {
               <div><Label>Plafon saat ini</Label><input readOnly className={inputCls} value={`${facility.ccy} ${money(facility.plafond)}`} /></div>
               <div><Label required>Plafon baru</Label><input name="new_plafond" value={plafond} onChange={(e) => setPlafond(e.target.value)} inputMode="decimal" className={cx(inputCls, "num text-right")} /></div>
               {below && (
-                <label className="sm:col-span-2 flex items-start gap-2 rounded-lg border border-[#f1dd8e] bg-pama-yellow-50 p-3 text-[13.5px] text-[#6f5500]">
+                <label className="sm:col-span-2 flex items-start gap-2 rounded-lg border border-pama-yellow-100 bg-pama-yellow-50 p-3 text-[13.5px] text-pama-yellow-700">
                   <input type="checkbox" name="confirm_below" className="mt-0.5" />
                   Plafon baru lebih kecil dari outstanding {facility.ccy} {money(facility.outstanding)} (VR-11). Centang bila memang disengaja.
                 </label>
@@ -103,8 +103,8 @@ export function AmendmentForm({ facility, policyText, todayIso }: {
               </label>
             </div>
           </div>
-          <dialog ref={dlg} className="m-auto w-[min(540px,calc(100vw-32px))] rounded-2xl border-0 p-6 shadow-2xl backdrop:bg-[#0b1a3a]/45">
-            <div className="mb-3 flex items-center gap-3"><ShieldAlert className="text-pama-yellow-600" /><h2 className="text-[18px] font-semibold">Ketentuan Anggaran Dasar PAMA</h2></div>
+          <dialog ref={dlg} className="m-auto w-[min(540px,calc(100vw-32px))] rounded-2xl border-0 p-6 shadow-2xl backdrop:bg-black/45">
+            <div className="mb-3 flex items-center gap-3"><ShieldAlert className="text-pama-yellow-700" /><h2 className="text-[18px] font-semibold">Ketentuan Anggaran Dasar PAMA</h2></div>
             <p className="text-[14.5px] leading-relaxed text-ink-2">{policyText}</p>
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" className={btn("outline")} onClick={() => { setBocOk(false); dlg.current?.close(); }}>Batal</button>
@@ -114,7 +114,7 @@ export function AmendmentForm({ facility, policyText, todayIso }: {
         </Card>
       )}
 
-      {state?.error && <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
+      {state?.error && <div role="alert" className="rounded-lg border border-pama-red-100 bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
       <div className="flex justify-end gap-2">
         <LinkButton href={`/intercompany/facilities/${facility.id}?tab=riwayat`} variant="outline">Batal</LinkButton>
         <SubmitButton variant="warning">Simpan Amandemen</SubmitButton>

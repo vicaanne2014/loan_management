@@ -27,7 +27,7 @@ export function AppsGrid({ roles, autoOpen }: { roles: RoleOpt[]; autoOpen: bool
           className={cx(card, "bg-white/95 ring-4 ring-pama-yellow transition-transform hover:-translate-y-0.5 sm:col-span-2 lg:col-span-3")}
         >
           <div>
-            <div className="text-[13px] font-semibold uppercase tracking-[0.18em] text-pama-yellow-600">Aplikasi baru · Funding</div>
+            <div className="text-[13px] font-semibold uppercase tracking-[0.18em] text-pama-yellow-700">Aplikasi baru · Funding</div>
             <div className="mt-1 text-[26px] font-semibold text-ink">LOAN MANAGEMENT</div>
             <div className="text-[14px] text-ink-2">Intercompany loan · Bank loan · Leasing · Kertas kerja bunga & WHT</div>
           </div>
@@ -45,7 +45,7 @@ export function AppsGrid({ roles, autoOpen }: { roles: RoleOpt[]; autoOpen: bool
         ))}
       </div>
 
-      <dialog ref={ref} className="m-auto w-[min(1000px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-[#0b1a3a]/55">
+      <dialog ref={ref} className="m-auto w-[min(1000px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-black/45">
         <form action={selectRole} className="p-8">
           <div className="flex items-start justify-between">
             <div>
@@ -57,7 +57,7 @@ export function AppsGrid({ roles, autoOpen }: { roles: RoleOpt[]; autoOpen: bool
             </button>
           </div>
           {roles.length === 0 ? (
-            <div className="mt-6 rounded-lg border border-[#f1dd8e] bg-pama-yellow-50 p-4 text-[14px] text-[#6f5500]">
+            <div className="mt-6 rounded-lg border border-pama-yellow-100 bg-pama-yellow-50 p-4 text-[14px] text-pama-yellow-700">
               Akun Anda belum memiliki role modul Funding. Minta admin PamaFix menambahkan role, lalu jalankan sinkronisasi user.
             </div>
           ) : (

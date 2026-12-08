@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { Badge, StatusBadge, statusLabel } from "@/components/ui";
 import { FilterSelect, SearchBox } from "@/components/ui/client";
 
-export const STICKY_HEAD = "xl:sticky xl:top-[88px] xl:z-10 print:static";
+export const STICKY_HEAD = "xl:sticky xl:top-16 xl:z-10 print:static";
 export const LIST_WRAP = "border-0 xl:overflow-visible print:overflow-visible";
 
 const STATUS_ORDER = ["ACTIVE", "EXPIRED", "DRAFT", "CLOSED", "PAID_OFF", "CANCELLED"];

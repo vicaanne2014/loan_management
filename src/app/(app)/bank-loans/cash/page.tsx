@@ -46,7 +46,7 @@ export default async function CashFacilities({ searchParams }: { searchParams: P
         title="Fasilitas Cash"
         actions={
           <>
-            <a href={`/api/export/bank-cash?${query}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
+            <a href={`/api/export/bank-cash?${query}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
             <PrintButton label="PDF" />
             {hasPerm(s, "facility.write") && <LinkButton href="/bank-loans/cash/new"><Plus size={16} /> Fasilitas Baru</LinkButton>}
           </>
@@ -74,7 +74,7 @@ export default async function CashFacilities({ searchParams }: { searchParams: P
                 }>
                 {own.map((f) => (
                   <Fragment key={f.id}>
-                    <tr className={cx(f.status === "DRAFT" && "[&>td]:bg-[#fafafa] text-ink-2")}>
+                    <tr className={cx(f.status === "DRAFT" && "[&>td]:bg-head text-ink-2")}>
                       <td className="pl-9"><Link href={`/bank-loans/cash/${f.id}`} className="font-semibold text-pama-blue hover:underline">{f.agreementNumber}</Link></td>
                       <td>{FACILITY_TYPE_LABEL[f.facilityType] ?? f.facilityType}</td>
                       <td className="r">{`${f.currency} ${money(f.plafond)}`}</td>

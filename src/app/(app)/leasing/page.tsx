@@ -43,7 +43,7 @@ export default async function Leasing({ searchParams }: { searchParams: Promise<
         title="Fasilitas Leasing"
         actions={
           <>
-            <a href={`/api/export/leasing?${query}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
+            <a href={`/api/export/leasing?${query}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
             <PrintButton label="PDF" />
             {hasPerm(s, "facility.write") && <LinkButton href="/leasing/new"><Plus size={16} /> Kontrak Baru</LinkButton>}
           </>
@@ -77,7 +77,7 @@ export default async function Leasing({ searchParams }: { searchParams: Promise<
                   </>
                 }>
                 {own.map((l) => (
-                  <tr key={l.id} className={cx(l.status === "DRAFT" && "[&>td]:bg-[#fafafa] text-ink-2")}>
+                  <tr key={l.id} className={cx(l.status === "DRAFT" && "[&>td]:bg-head text-ink-2")}>
                     <td className="pl-9"><Link href={`/leasing/${l.id}`} className="font-semibold text-pama-blue hover:underline">{l.agreementNumber}</Link></td>
                     <td>{l.asset}</td>
                     <td className="r whitespace-nowrap print:whitespace-normal">{`${l.currency} ${money(l.financed)}`}</td>

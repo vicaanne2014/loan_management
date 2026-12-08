@@ -15,14 +15,14 @@ export default async function LoginPage() {
 
   return (
     <main
-      className="relative min-h-dvh overflow-hidden bg-[#1c2c4f] bg-cover bg-center p-4 sm:p-8 lg:p-10"
+      className="relative min-h-dvh overflow-hidden bg-pama-blue bg-cover bg-center p-4 sm:p-8 lg:p-10"
       style={{
         backgroundImage:
-          "linear-gradient(rgba(18,32,66,.55), rgba(18,32,66,.65)), url(/brand/login-bg.jpg), radial-gradient(1200px 600px at 30% 60%, #3a5186 0%, #1c2c4f 55%, #121d36 100%)",
+          "linear-gradient(rgba(0,29,102,.55), rgba(0,29,102,.65)), url(/brand/login-bg.jpg), radial-gradient(1200px 600px at 30% 60%, var(--pama-blue-700) 0%, var(--pama-blue) 100%)",
       }}
     >
-      <div className="mx-auto grid min-h-[calc(100dvh-4rem)] max-w-[1380px] items-stretch gap-6 rounded-[28px] bg-[#eef2f9]/85 p-4 shadow-2xl backdrop-blur-md sm:p-8 lg:grid-cols-[1.1fr_1fr]">
-        <section className="relative hidden flex-col justify-between overflow-hidden rounded-[22px] bg-[#1b2d57]/85 p-12 text-white lg:flex">
+      <div className="mx-auto grid min-h-[calc(100dvh-4rem)] max-w-[1380px] items-stretch gap-6 rounded-[28px] bg-canvas/85 p-4 shadow-2xl backdrop-blur-md sm:p-8 lg:grid-cols-[1.1fr_1fr]">
+        <section className="relative hidden flex-col justify-between overflow-hidden rounded-[22px] bg-pama-blue/85 p-12 text-white lg:flex">
           <div>
             <PamaMark size={132} />
             <div className="mt-2 text-[44px] font-extrabold leading-none tracking-tight">PAMA</div>
@@ -41,7 +41,7 @@ export default async function LoginPage() {
           {configured ? (
             <LoginForm />
           ) : (
-            <div className="max-w-[440px] rounded-xl border border-[#f1dd8e] bg-pama-yellow-50 p-5 text-[14px] leading-relaxed text-[#6f5500]">
+            <div className="max-w-[440px] rounded-xl border border-pama-yellow-100 bg-pama-yellow-50 p-5 text-[14px] leading-relaxed text-pama-yellow-700">
               <div className="mb-1 font-semibold">Supabase belum dikonfigurasi</div>
               Salin <code>.env.example</code> menjadi <code>.env.local</code>, isi URL dan kunci Supabase, jalankan migrasi &amp; seed
               (lihat README), lalu muat ulang halaman ini.

@@ -241,7 +241,7 @@ describe("AC-4 judul kolom menempel", () => {
     const heads = [...between(html, "<thead", "</thead>").matchAll(/<th\b[^>]*>/g)].map((m) => m[0]);
     expect(heads).toHaveLength(7);
     for (const head of heads) {
-      expect(head).toContain("xl:sticky xl:top-[88px] xl:z-10");
+      expect(head).toContain("xl:sticky xl:top-16 xl:z-10");
       expect(head).not.toMatch(/[" ](sticky|top-\[88px\])[" ]/);
       expect(head).toContain("print:static");
     }

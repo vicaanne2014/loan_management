@@ -11,7 +11,7 @@ const num = cx(inputCls, "num text-right");
 
 function Modal({ title, dialogRef, children }: { title: string; dialogRef: React.RefObject<HTMLDialogElement | null>; children: React.ReactNode }) {
   return (
-    <dialog ref={dialogRef} className="m-auto w-[min(780px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-[#0b1a3a]/45">
+    <dialog ref={dialogRef} className="m-auto w-[min(780px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-black/45">
       <div className="p-6">
         <div className="mb-3 flex justify-between"><h2 className="text-[19px] font-semibold">{title}</h2>
           <button type="button" onClick={() => dialogRef.current?.close()} aria-label="Tutup"><X size={20} /></button></div>

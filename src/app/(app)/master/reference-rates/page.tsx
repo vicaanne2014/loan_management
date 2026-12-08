@@ -30,7 +30,7 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
   const canWrite = hasPerm(s, "rate.write");
   const qs = (patch: Record<string, string | undefined>) =>
     "/master/reference-rates?" + new URLSearchParams(Object.entries({ ...sp, ...patch }).filter(([k, v]) => v && k !== "ok" && k !== "err") as [string, string][]).toString();
-  const cell = (v: string | null) => v === null ? <span className="text-line-strong" title="NULL — belum tersedia (bukan nol)">—</span> : pct(v);
+  const cell = (v: string | null) => v === null ? <span className="text-muted" title="NULL — belum tersedia (bukan nol)">—</span> : pct(v);
 
   return (
     <>
@@ -39,7 +39,7 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
         title="Reference Rate"
         actions={
           <>
-            <a href={`/api/export/reference-rates?${new URLSearchParams({ benchmark: bench, ...(sp.from ? { from: sp.from } : {}), ...(sp.to ? { to: sp.to } : {}) })}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas">
+            <a href={`/api/export/reference-rates?${new URLSearchParams({ benchmark: bench, ...(sp.from ? { from: sp.from } : {}), ...(sp.to ? { to: sp.to } : {}) })}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas">
               <Download size={16} /> Download
             </a>
             {canWrite && <RateImportDialog />}
@@ -83,10 +83,10 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
             <FilterSelect name="benchmark" label="Benchmark" allLabel="Term SOFR" options={[{ value: "INDONIA", label: "INDONIA" }, { value: "LIBOR", label: "LIBOR" }]} />
           </Suspense>
           <input type="hidden" name="benchmark" value={bench} />
-          <label className="text-[13.5px] text-ink-2">Dari <input type="date" name="from" defaultValue={sp.from} className={cx(inputCls, "w-auto")} /></label>
-          <label className="text-[13.5px] text-ink-2">Sampai <input type="date" name="to" defaultValue={sp.to} className={cx(inputCls, "w-auto")} /></label>
-          <button className="h-10 rounded-lg border border-line-strong px-4 text-[14px] hover:bg-canvas">Terapkan</button>
-          <Link href={qs({ gaps: sp.gaps ? undefined : "1", page: undefined })} className={cx("rounded-lg border px-3 py-2 text-[13.5px]", sp.gaps ? "border-pama-yellow bg-pama-yellow-50" : "border-line-strong text-ink-2 hover:bg-canvas")}>
+          <label className="text-[13.5px] text-ink-2">Dari <input type="date" name="from" defaultValue={sp.from} className={cx(inputCls, "w-auto!")} /></label>
+          <label className="text-[13.5px] text-ink-2">Sampai <input type="date" name="to" defaultValue={sp.to} className={cx(inputCls, "w-auto!")} /></label>
+          <button className="h-8 rounded-lg border border-line-strong px-4 text-[14px] hover:bg-canvas">Terapkan</button>
+          <Link href={qs({ gaps: sp.gaps ? undefined : "1", page: undefined })} className={cx("inline-flex h-8 items-center rounded-lg border px-3 text-[13.5px]", sp.gaps ? "border-pama-yellow bg-pama-yellow-50" : "border-line-strong text-ink-2 hover:bg-canvas")}>
             {sp.gaps ? "✓ " : ""}Hanya yang ada tenor kosong
           </Link>
         </form>

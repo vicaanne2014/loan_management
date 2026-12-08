@@ -29,8 +29,8 @@ export function GateForm({ facilityId, gate, policyText }: { facilityId: string;
       <input name="reason" className={inputCls} placeholder="Catatan (opsional) — nomor/tanggal surat persetujuan" />
       <SubmitButton size="sm" disabled={!file || !ok}>Simpan gate</SubmitButton>
       {gate === "BOC" && (
-        <dialog ref={dlg} className="m-auto w-[min(540px,calc(100vw-32px))] rounded-2xl border-0 p-6 shadow-2xl backdrop:bg-[#0b1a3a]/45">
-          <div className="mb-3 flex items-center gap-3"><ShieldAlert className="text-pama-yellow-600" /><h2 className="text-[18px] font-semibold">Ketentuan Anggaran Dasar PAMA</h2></div>
+        <dialog ref={dlg} className="m-auto w-[min(540px,calc(100vw-32px))] rounded-2xl border-0 p-6 shadow-2xl backdrop:bg-black/45">
+          <div className="mb-3 flex items-center gap-3"><ShieldAlert className="text-pama-yellow-700" /><h2 className="text-[18px] font-semibold">Ketentuan Anggaran Dasar PAMA</h2></div>
           <p className="text-[14.5px] leading-relaxed text-ink-2">{policyText}</p>
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" className={btn("outline")} onClick={() => { setOk(false); dlg.current?.close(); }}>Batal</button>

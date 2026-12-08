@@ -7,12 +7,12 @@ export const cx = clsx;
 
 // ---------------------------------------------------------------- tombol
 export type Variant = "primary" | "warning" | "danger" | "outline" | "ghost" | "success";
-export const btn = (variant: Variant = "primary", size: "sm" | "md" = "md") =>
+export const btn = (variant: Variant = "primary", size: "sm" | "md" | "lg" = "md") =>
   cx(
     "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
-    size === "md" ? "h-10 px-4 text-[14px]" : "h-8 px-3 text-[13px]",
+    size === "lg" ? "h-10 rounded-[8px] px-4 text-[16px]" : size === "md" ? "h-8 px-4 text-[14px]" : "h-8 px-3 text-[12px]",
     variant === "primary" && "bg-pama-blue text-white hover:bg-pama-blue-700 shadow-sm",
-    variant === "warning" && "bg-pama-yellow text-white hover:bg-pama-yellow-600 shadow-sm",
+    variant === "warning" && "bg-pama-yellow text-ink hover:bg-pama-yellow-600 shadow-sm",
     variant === "danger" && "bg-pama-red text-white hover:brightness-95 shadow-sm",
     variant === "success" && "bg-pama-green text-white hover:brightness-95 shadow-sm",
     variant === "outline" && "border border-line-strong bg-white text-ink hover:bg-canvas",
@@ -34,7 +34,7 @@ export function LinkButton({
 /** Unduhan berkas dari route handler — sengaja <a> biasa (bukan navigasi halaman). */
 export function DownloadLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
   return (
-    <a href={href} download className={cx("inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas", className)}>
+    <a href={href} download className={cx("inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas", className)}>
       {children}
     </a>
   );
@@ -49,7 +49,7 @@ export function CardHead({ title, sub, right }: { title: ReactNode; sub?: ReactN
   return (
     <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3">
       <div>
-        <h2 className="text-[17px] font-semibold text-ink">{title}</h2>
+        <h2 className="text-[16px] font-semibold leading-6 text-ink">{title}</h2>
         {sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}
       </div>
       {right && <div className="flex items-center gap-2">{right}</div>}
@@ -90,7 +90,7 @@ export function PageHeader({
               <ArrowLeft size={22} />
             </Link>
           )}
-          <h1 className="truncate text-[26px] font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 className="truncate text-[20px] font-semibold leading-7 text-ink">{title}</h1>
           {meta}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2 no-print">{actions}</div>}
@@ -100,33 +100,34 @@ export function PageHeader({
 }
 
 // ---------------------------------------------------------------- badge
-export type Tone = "blue" | "green" | "yellow" | "red" | "gray" | "purple" | "orange";
+export type Tone = "blue" | "green" | "yellow" | "red" | "gray" | "purple" | "orange" | "magenta";
 const TONE: Record<Tone, string> = {
   blue: "bg-pama-blue-50 text-pama-blue border-pama-blue-100",
-  green: "bg-pama-green-50 text-pama-green border-[#bfe5cb]",
-  yellow: "bg-pama-yellow-50 text-[#8a6a00] border-[#f1dd8e]",
-  red: "bg-pama-red-50 text-pama-red border-[#f5c2c5]",
-  gray: "bg-[#f1f2f4] text-ink-2 border-line",
-  purple: "bg-pama-purple-50 text-pama-purple border-[#dcc8f3]",
-  orange: "bg-pama-orange-50 text-pama-orange border-[#f6cfae]",
+  green: "bg-pama-green-50 text-pama-green border-pama-green-100",
+  yellow: "bg-pama-yellow-50 text-pama-yellow-700 border-pama-yellow-100",
+  red: "bg-pama-red-50 text-pama-red border-pama-red-100",
+  gray: "bg-head text-ink-2 border-line-strong",
+  purple: "bg-pama-purple-50 text-pama-purple border-pama-purple-100",
+  orange: "bg-pama-orange-50 text-pama-orange border-pama-orange-100",
+  magenta: "bg-pama-magenta-50 text-pama-magenta border-pama-magenta-100",
 };
 export function Badge({ tone = "gray", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[12px] font-medium whitespace-nowrap", TONE[tone], className)}>
+    <span className={cx("inline-flex items-center gap-1 rounded-sm border px-2 py-px text-[12px] leading-5 whitespace-nowrap", TONE[tone], className)}>
       {children}
     </span>
   );
 }
 
 const STATUS: Record<string, [string, Tone]> = {
-  DRAFT: ["Draft", "gray"],
+  DRAFT: ["Draft", "blue"],
   VERIFIED: ["Verified", "blue"],
   POSTED: ["Posted", "green"],
   REVERSED: ["Reversed", "red"],
   ACTIVE: ["Aktif", "green"],
   EXPIRED: ["Kadaluarsa", "red"],
   CLOSED: ["Ditutup", "gray"],
-  CANCELLED: ["Dibatalkan", "gray"],
+  CANCELLED: ["Dibatalkan", "magenta"],
   OPEN: ["Terbuka", "blue"],
   PENDING_APPROVAL: ["Menunggu Persetujuan", "yellow"],
   APPROVED: ["Disetujui", "blue"],
@@ -138,10 +139,10 @@ const STATUS: Record<string, [string, Tone]> = {
   SUCCESS: ["Sukses", "green"],
   RUNNING: ["Berjalan", "blue"],
   PAID: ["Dibayar", "green"],
-  PAID_OFF: ["Lunas", "gray"],
+  PAID_OFF: ["Lunas", "green"],
   UNPAID: ["Belum dibayar", "gray"],
   OVERDUE: ["Terlambat", "red"],
-  RELEASED: ["Dicairkan/Selesai", "gray"],
+  RELEASED: ["Dicairkan/Selesai", "green"],
 };
 export const statusLabel = (status: string) => STATUS[status]?.[0] ?? status;
 
@@ -157,21 +158,22 @@ export function StatCard({
   label: string; value: ReactNode; caption?: ReactNode; icon: ReactNode; tone?: Tone; href?: string;
 }) {
   const color: Record<Tone, string> = {
-    blue: "text-pama-blue", yellow: "text-pama-yellow-600", purple: "text-pama-purple", green: "text-pama-green",
-    red: "text-pama-red", gray: "text-ink", orange: "text-pama-orange",
+    blue: "text-pama-blue", yellow: "text-pama-yellow-700", purple: "text-pama-purple", green: "text-pama-green",
+    red: "text-pama-red", gray: "text-ink", orange: "text-pama-orange", magenta: "text-pama-magenta",
   };
   const bg: Record<Tone, string> = {
-    blue: "bg-pama-blue-50 text-pama-blue", yellow: "bg-pama-yellow-50 text-pama-yellow-600",
+    blue: "bg-pama-blue-50 text-pama-blue", yellow: "bg-pama-yellow-50 text-pama-yellow-700",
     purple: "bg-pama-purple-50 text-pama-purple", green: "bg-pama-green-50 text-pama-green",
     red: "bg-pama-red-50 text-pama-red", gray: "bg-canvas text-ink-2", orange: "bg-pama-orange-50 text-pama-orange",
+    magenta: "bg-pama-magenta-50 text-pama-magenta",
   };
   const inner = (
-    <div className="flex h-full flex-col rounded-xl border border-line bg-white p-6 transition-shadow hover:shadow-sm">
+    <div className="flex h-full flex-col rounded-xl border border-line bg-white p-4 transition-shadow hover:shadow-sm">
       <div className="flex items-start justify-between gap-3">
-        <span className="text-[16px] text-ink-2">{label}</span>
-        <span className={cx("grid size-11 shrink-0 place-items-center rounded-lg", bg[tone])}>{icon}</span>
+        <span className="text-[14px] text-ink-2">{label}</span>
+        <span className={cx("grid size-10 shrink-0 place-items-center rounded-lg", bg[tone])}>{icon}</span>
       </div>
-      <div className={cx("num mt-3 text-[30px] font-semibold leading-tight", color[tone])}>{value}</div>
+      <div className={cx("num mt-2 text-[24px] font-semibold leading-8", color[tone])}>{value}</div>
       {caption && <div className="mt-1.5 text-[13px] text-muted">{caption}</div>}
     </div>
   );
@@ -213,12 +215,13 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function Notice({ tone = "blue", title, children }: { tone?: Tone; title?: ReactNode; children?: ReactNode }) {
   const map: Record<Tone, string> = {
     blue: "border-pama-blue-100 bg-pama-blue-50 text-pama-blue-700",
-    yellow: "border-[#f1dd8e] bg-pama-yellow-50 text-[#6f5500]",
-    red: "border-[#f5c2c5] bg-pama-red-50 text-pama-red",
-    green: "border-[#bfe5cb] bg-pama-green-50 text-[#1f6e37]",
+    yellow: "border-pama-yellow-100 bg-pama-yellow-50 text-pama-yellow-700",
+    red: "border-pama-red-100 bg-pama-red-50 text-pama-red",
+    green: "border-pama-green-100 bg-pama-green-50 text-pama-green",
     gray: "border-line bg-canvas text-ink-2",
-    purple: "border-[#dcc8f3] bg-pama-purple-50 text-pama-purple",
-    orange: "border-[#f6cfae] bg-pama-orange-50 text-pama-orange",
+    purple: "border-pama-purple-100 bg-pama-purple-50 text-pama-purple",
+    orange: "border-pama-orange-100 bg-pama-orange-50 text-pama-orange",
+    magenta: "border-pama-magenta-100 bg-pama-magenta-50 text-pama-magenta",
   };
   return (
     <div className={cx("rounded-lg border px-4 py-3 text-[13.5px] leading-relaxed", map[tone])}>
@@ -238,8 +241,8 @@ export function Tabs({ tabs, active }: { tabs: { key: string; label: ReactNode; 
           href={t.href}
           scroll={false}
           className={cx(
-            "rounded-t-lg px-5 py-3 text-[14.5px] transition-colors",
-            t.key === active ? "bg-white font-medium text-pama-blue shadow-[0_-1px_0_var(--line)]" : "bg-[#eceef1] text-ink-2 hover:bg-[#e3e6ea]",
+            "rounded-t-lg px-4 py-2 text-[14px] transition-colors",
+            t.key === active ? "bg-white font-medium text-pama-blue shadow-[0_-1px_0_var(--line)]" : "bg-head text-ink-2 hover:bg-white",
           )}
         >
           {t.label}
@@ -271,7 +274,7 @@ export function Pager({ page, pageSize, total, hrefFor }: { page: number; pageSi
 
 // ---------------------------------------------------------------- form
 export const inputCls =
-  "h-10 w-full rounded-lg border border-line-strong bg-white px-3 text-[14px] text-ink placeholder:text-muted/70 focus:border-pama-blue focus:outline-none focus:ring-2 focus:ring-pama-blue-100 disabled:bg-canvas read-only:bg-calc";
+  "h-8 w-full rounded-lg border border-line-strong bg-white px-3 text-[14px] text-ink placeholder:text-placeholder focus:border-pama-blue focus:outline-none focus:ring-2 focus:ring-pama-blue-100 disabled:bg-canvas [&[readonly]]:bg-calc";
 
 export function Label({ children, htmlFor, required, hint }: { children: ReactNode; htmlFor?: string; required?: boolean; hint?: ReactNode }) {
   return (
@@ -295,5 +298,5 @@ export function SectionTitle({ children, sub }: { children: ReactNode; sub?: Rea
 export function Confidence({ kind }: { kind: "ok" | "asumsi" | "menunggu" }) {
   if (kind === "ok") return <Badge tone="green">Terkonfirmasi</Badge>;
   if (kind === "asumsi") return <Badge tone="yellow">Asumsi</Badge>;
-  return <Badge tone="orange">Menunggu konfirmasi</Badge>;
+  return <Badge tone="yellow">Menunggu konfirmasi</Badge>;
 }

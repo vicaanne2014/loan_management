@@ -80,7 +80,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
         title="Fasilitas Intercompany"
         actions={
           <>
-            <a href={`/api/export/facilities?${groupKey}`} className="inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
+            <a href={`/api/export/facilities?${groupKey}`} className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-white px-4 text-[14px] hover:bg-canvas"><Download size={16} /> Excel</a>
             <PrintButton label="PDF" />
             {canTxn && (
               <>
@@ -128,7 +128,7 @@ export default async function FacilitiesPage({ searchParams }: { searchParams: P
                 }>
                 {facilities.map((f) => (
                   <Fragment key={f.id}>
-                    <tr className={cx(f.status === "DRAFT" && "[&>td]:bg-[#fafafa] text-ink-2")}>
+                    <tr className={cx(f.status === "DRAFT" && "[&>td]:bg-head text-ink-2")}>
                       <td className="pl-9"><Link href={`/intercompany/facilities/${f.id}`} className="font-semibold text-pama-blue hover:underline">{f.agreement_number}</Link></td>
                       <td>{FACILITY_TYPE_LABEL[f.facility_type]}</td>
                       <td className="r">{`${f.currency_code} ${money(f.plafond_amount)}`}</td>

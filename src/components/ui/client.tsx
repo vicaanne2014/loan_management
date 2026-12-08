@@ -9,7 +9,7 @@ import { btn, cx, inputCls, type Variant } from "./index";
 export function SubmitButton({
   children, variant = "primary", size = "md", className, pendingText, disabled, name, value, pending: running,
 }: {
-  children: ReactNode; variant?: Variant; size?: "sm" | "md"; className?: string; pendingText?: string;
+  children: ReactNode; variant?: Variant; size?: "sm" | "md" | "lg"; className?: string; pendingText?: string;
   disabled?: boolean; name?: string; value?: string; pending?: boolean;
 }) {
   const pending = useFormStatus().pending || !!running;
@@ -37,11 +37,11 @@ export function ActionDialog({
       <button type="button" onClick={() => ref.current?.showModal()} className={cx(btn(triggerVariant ?? variant, triggerSize), triggerClassName)}>
         {trigger}
       </button>
-      <dialog ref={ref} className="m-auto w-[min(560px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-[#0b1a3a]/45">
+      <dialog ref={ref} className="m-auto w-[min(560px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-black/45">
         <form action={action} className="p-6 text-left">
           {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
           <div className="mb-3 flex items-start justify-between gap-4">
-            <h2 className="text-[19px] font-semibold text-ink">{title}</h2>
+            <h2 className="text-[16px] font-semibold leading-6 text-ink">{title}</h2>
             <button type="button" onClick={() => ref.current?.close()} aria-label="Tutup" className="rounded p-1 text-muted hover:bg-canvas">
               <X size={20} />
             </button>
@@ -94,7 +94,7 @@ export function Flash() {
       role="status"
       className={cx(
         "mb-5 flex items-start gap-3 rounded-lg border px-4 py-3 text-[14px]",
-        ok ? "border-[#bfe5cb] bg-pama-green-50 text-[#1f6e37]" : "border-[#f5c2c5] bg-pama-red-50 text-pama-red",
+        ok ? "border-pama-green-100 bg-pama-green-50 text-pama-green" : "border-pama-red-100 bg-pama-red-50 text-pama-red",
       )}
     >
       {ok ? <CheckCircle2 size={18} className="mt-0.5 shrink-0" /> : <XCircle size={18} className="mt-0.5 shrink-0" />}
@@ -149,7 +149,7 @@ export function FilterSelect({
     <label className="flex items-center gap-2 text-[13.5px] text-ink-2">
       <span className="whitespace-nowrap">{label}</span>
       <select
-        className={cx(inputCls, "h-10 w-auto min-w-[130px] pr-8")}
+        className={cx(inputCls, "w-auto min-w-[130px] pr-8")}
         value={sp.get(name) ?? ""}
         onChange={(e) => {
           const p = new URLSearchParams(sp.toString());
@@ -180,14 +180,14 @@ export function WibClock({ fixedDate }: { fixedDate?: string }) {
       clearInterval(t);
     };
   }, []);
-  if (!now) return <span className="text-[17px] font-medium text-ink">&nbsp;</span>;
+  if (!now) return <span className="text-[14px] font-medium text-ink">&nbsp;</span>;
   const bulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const wib = new Date(now.getTime() + (now.getTimezoneOffset() + 420) * 60_000);
   const d = fixedDate ? new Date(fixedDate + "T00:00:00") : wib;
   const hh = String(wib.getHours()).padStart(2, "0");
   const mm = String(wib.getMinutes()).padStart(2, "0");
   return (
-    <span className="num text-[17px] font-medium text-ink">
+    <span className="num text-[14px] font-medium text-ink">
       {d.getDate()} {bulan[d.getMonth()]} {d.getFullYear()} | {hh}:{mm} WIB
     </span>
   );

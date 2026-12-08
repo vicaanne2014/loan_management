@@ -20,7 +20,7 @@ export function Sidebar({ menu }: { menu: MenuGroup[] }) {
   const [open, setOpen] = useState<Record<string, boolean>>(activeGroup ? { [activeGroup]: true } : {});
 
   return (
-    <nav aria-label="Menu utama" className="flex flex-col gap-1 px-2.5 py-3 text-[15px]">
+    <nav aria-label="Menu utama" className="flex flex-col gap-2 px-2 py-4 text-[14px] leading-[22px]">
       {menu.map((g) => {
         const Icon = ICONS[g.icon] ?? FileText;
         if (g.href) {
@@ -30,8 +30,8 @@ export function Sidebar({ menu }: { menu: MenuGroup[] }) {
               key={g.key}
               href={g.href}
               className={cx(
-                "flex items-center gap-3 rounded-lg px-4 py-3 transition-colors",
-                active ? "bg-pama-blue-50 font-semibold text-pama-blue" : "text-ink-2 hover:bg-canvas",
+                "flex h-10 items-center gap-3 rounded-[8px] px-4 transition-colors",
+                active ? "bg-pama-yellow font-semibold text-pama-blue" : "text-white hover:bg-white/10",
               )}
             >
               <Icon size={19} strokeWidth={1.7} /> {g.label}
@@ -47,8 +47,8 @@ export function Sidebar({ menu }: { menu: MenuGroup[] }) {
               onClick={() => setOpen((o) => ({ ...o, [g.key]: !expanded }))}
               aria-expanded={expanded}
               className={cx(
-                "flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors hover:bg-canvas",
-                groupActive ? "text-pama-blue" : "text-ink-2",
+                "flex h-10 w-full items-center gap-3 rounded-[8px] px-4 text-left text-white transition-colors hover:bg-white/10",
+                groupActive && "font-semibold",
               )}
             >
               <Icon size={19} strokeWidth={1.7} />
@@ -56,7 +56,7 @@ export function Sidebar({ menu }: { menu: MenuGroup[] }) {
               <ChevronDown size={17} className={cx("transition-transform", expanded && "rotate-180")} />
             </button>
             {expanded && (
-              <div className="mt-1 space-y-1 rounded-lg bg-[#fafbfc] py-1.5">
+              <div className="mt-2 flex flex-col gap-2">
                 {g.items?.map((i) => {
                   const active = isActive(i.href);
                   return (
@@ -64,8 +64,8 @@ export function Sidebar({ menu }: { menu: MenuGroup[] }) {
                       key={i.href}
                       href={i.href}
                       className={cx(
-                        "flex items-center gap-3 rounded-lg py-2.5 pl-10 pr-3 text-[14.5px] transition-colors",
-                        active ? "bg-pama-blue-50 font-semibold text-pama-blue" : "text-ink-2 hover:bg-canvas",
+                        "flex h-10 items-center gap-3 rounded-[8px] pl-10 pr-3 transition-colors",
+                        active ? "bg-pama-yellow font-semibold text-pama-blue" : "text-nav-sub hover:bg-white/10",
                       )}
                     >
                       <FileText size={16} strokeWidth={1.7} /> {i.label}

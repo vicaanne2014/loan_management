@@ -161,7 +161,7 @@ describe("AC-5 judul menempel dan tombol", () => {
     const html = await render({ ccy: "IDR" });
     const heads = [...html.slice(html.indexOf("<thead"), html.indexOf("</thead>")).matchAll(/<th\b[^>]*>/g)].map((m) => m[0]);
     expect(heads).toHaveLength(7);
-    for (const head of heads) expect(head).toContain("xl:sticky xl:top-[88px] xl:z-10");
+    for (const head of heads) expect(head).toContain("xl:sticky xl:top-16 xl:z-10");
     expect(html).toContain("/api/export/leasing?ccy=IDR");
     expect(html).toContain("PDF");
     expect(html).toContain("tbl-tight");

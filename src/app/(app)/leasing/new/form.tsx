@@ -37,7 +37,7 @@ export function LeasingForm({ lessors }: { lessors: { id: string; name: string }
         </div>
         <div className="mt-4"><Notice tone="gray">Generator anuitas/flat hanya alat bantu. Jadwal resmi dari lembaga leasing dapat diunggah dan akan menggantikan hasil generator.</Notice></div>
       </Card>
-      {state?.error && <div role="alert" className="rounded-lg border border-[#f5c2c5] bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
+      {state?.error && <div role="alert" className="rounded-lg border border-pama-red-100 bg-pama-red-50 px-4 py-3 text-[14px] text-pama-red">{state.error}</div>}
       <div className="flex justify-end gap-2"><LinkButton href="/leasing" variant="outline">Batal</LinkButton><SubmitButton pending={pending}>Simpan</SubmitButton></div>
     </form>
   );

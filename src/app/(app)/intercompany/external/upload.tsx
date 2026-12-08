@@ -14,7 +14,7 @@ export function ExternalUpload() {
   return (
     <>
       <button type="button" onClick={() => ref.current?.showModal()} className={btn("warning")}><Upload size={16} /> Upload Excel</button>
-      <dialog ref={ref} className="m-auto w-[min(860px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-[#0b1a3a]/45">
+      <dialog ref={ref} className="m-auto w-[min(860px,calc(100vw-32px))] rounded-2xl border-0 p-0 shadow-2xl backdrop:bg-black/45">
         <div className="p-6">
           <div className="mb-3 flex justify-between"><h2 className="text-[19px] font-semibold">Unggah posisi intercompany di luar PAMA</h2>
             <button type="button" onClick={() => ref.current?.close()} aria-label="Tutup"><X size={20} /></button></div>

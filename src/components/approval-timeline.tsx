@@ -32,7 +32,7 @@ export async function ApprovalTimeline({ entityType, entityId }: { entityType: s
           <li key={r.id} className="relative flex gap-4 pb-6 last:pb-0">
             {i < rows.length - 1 && <span className="absolute left-[19px] top-10 h-[calc(100%-32px)] w-px bg-pama-blue/40" />}
             <span className={cx("grid size-10 shrink-0 place-items-center rounded-full",
-              bad ? "bg-pama-red-50 text-pama-red" : back ? "bg-pama-yellow-50 text-pama-yellow-600" : "bg-pama-blue-50 text-pama-blue")}>
+              bad ? "bg-pama-red-50 text-pama-red" : back ? "bg-pama-yellow-50 text-pama-yellow-700" : "bg-pama-blue-50 text-pama-blue")}>
               <Icon size={18} />
             </span>
             <div className="min-w-0 pt-1.5">
@@ -44,7 +44,7 @@ export async function ApprovalTimeline({ entityType, entityId }: { entityType: s
                 {r.actor_name ?? "Sistem"}{roleText(r.actor_role)}
                 {r.from_status && r.to_status && <span className="text-muted"> · {r.from_status} → {r.to_status}</span>}
               </div>
-              {r.notes && <div className={cx("mt-1 text-[13.5px]", bad ? "text-pama-red" : back ? "text-[#6f5500]" : "text-ink-2")}>{r.notes}</div>}
+              {r.notes && <div className={cx("mt-1 text-[13.5px]", bad ? "text-pama-red" : back ? "text-pama-yellow-700" : "text-ink-2")}>{r.notes}</div>}
             </div>
           </li>
         );
