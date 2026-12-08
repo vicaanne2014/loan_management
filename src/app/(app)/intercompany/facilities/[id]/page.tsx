@@ -12,6 +12,7 @@ import { today } from "@/lib/today";
 import { daysBetween } from "@/lib/calc/engine";
 import { drawdownLabels } from "@/lib/drawdown-label";
 import { DrawdownFilter, pickedDrawdowns } from "@/components/drawdown-filter";
+import { loadTermSchedule, TermScheduleView } from "@/components/term-schedule";
 import { BENCHMARK_LABEL, date, dateTime, FACILITY_TYPE_LABEL, fileSize, money, pct } from "@/lib/format";
 import {
   Badge, Card, CardBody, CardHead, cx, Empty, Field, FieldGrid, inputCls, Label, LinkButton, Notice, PageHeader, StatCard, StatusBadge, TableWrap, Tabs,
@@ -29,7 +30,7 @@ import {
 
 export const metadata: Metadata = { title: "Detail Fasilitas" };
 
-const TABS = ["kertas-kerja", "riwayat", "persetujuan"];
+const TABS = ["kertas-kerja", "jadwal", "riwayat", "persetujuan"];
 const RENAMED_TABS: Record<string, string> = { ringkasan: "riwayat", amandemen: "riwayat", audit: "riwayat", dokumen: "riwayat" };
 
 const CAT_LABEL: Record<string, string> = {
@@ -45,7 +46,8 @@ export default async function FacilityDetail({ params, searchParams }: {
   const f = await getFacility(id);
   if (!f) notFound();
   const asked = sp.tab ? RENAMED_TABS[sp.tab] ?? sp.tab : f.status === "DRAFT" ? "persetujuan" : "kertas-kerja";
-  const tab = TABS.includes(asked) ? asked : "kertas-kerja";
+  const termLoan = f.facility_type === "TERM_LOAN";
+  const tab = TABS.includes(asked) && (asked !== "jadwal" || termLoan) ? asked : "kertas-kerja";
   const [tranches, allTxns, amends, gates] = await Promise.all([
     listTranches(id), listTransactions(id),
     db().from("facility_amendment").select(AMENDMENT_COLS).eq("facility_id", id).order("amendment_no"),
@@ -78,6 +80,7 @@ export default async function FacilityDetail({ params, searchParams }: {
   const inSteps = new Set(steps.flatMap((x) => x.docs.map((d) => d.id)));
   const otherDocs = atts.filter((a) => !inSteps.has(a.id));
   const labels = drawdownLabels(tranches);
+  const term = tab === "jadwal" ? await loadTermSchedule({ facility: f, tranches, txns: allTxns, query: sp, today: t }) : null;
   const overdue = tranches.filter((tr) => tr.status === "OPEN" && tr.last_period_end && tr.last_period_end < t);
   const historyBack = `${base}?tab=riwayat`;
   const pending = allTxns.filter((x) => x.status === "DRAFT" || x.status === "VERIFIED").length;
@@ -85,6 +88,7 @@ export default async function FacilityDetail({ params, searchParams }: {
 
   const tabs = [
     { key: "kertas-kerja", label: `Kertas Kerja (${allTxns.length})` },
+    ...(termLoan ? [{ key: "jadwal", label: "Jadwal" }] : []),
     { key: "riwayat", label: "Info & Riwayat" },
     { key: "persetujuan", label: "Persetujuan" },
   ].map((x) => ({ ...x, href: `${base}?tab=${x.key}` }));
@@ -256,6 +260,12 @@ export default async function FacilityDetail({ params, searchParams }: {
             Sel abu miring = dihitung sistem. Total dihitung dari record (bukan rentang sel). Baris kuning = belum diposting (tidak memengaruhi posisi).
             Transaksi terposting tidak dapat diubah — koreksi lewat reversal.
           </p>
+        </Card>
+      )}
+
+      {term && (
+        <Card className="p-5">
+          <TermScheduleView view={term} base={base} labels={labels} ccy={f.currency_code} benchmark={f.benchmark_type} endDate={f.end_date} />
         </Card>
       )}
 
