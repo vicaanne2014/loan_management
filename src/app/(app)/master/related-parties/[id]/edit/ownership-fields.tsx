@@ -26,6 +26,7 @@ export function OwnershipFields({ initial, subMin, ascMin }: {
             <option value="MINING_CONTRACTOR">Mining Contractor</option>
             <option value="COAL_TRADER">Coal Trader</option>
           </select>
+          <p className="mt-1 text-[12px] text-muted">Nantinya dari SAP (GET /api/sap/business-partner/&#123;bp_number&#125;). Belum tersambung, pilih manual.</p>
         </div>
         <div>
           <Label htmlFor="party_type" required>Tipe</Label>

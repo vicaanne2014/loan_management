@@ -88,7 +88,7 @@ export async function runReminders(fd: FormData) {
 
 export async function updateRule(fd: FormData) {
   const s = await requirePermission("config.write");
-  await act("/monitoring/reminders", async () => {
+  await act(str(fd, "back") === "/master/configuration" ? "/master/configuration" : "/monitoring/reminders", async () => {
     const min = Number(str(fd, "lead_days_min"));
     const maxS = str(fd, "lead_days_max");
     const max = maxS ? Number(maxS) : null;

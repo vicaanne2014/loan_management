@@ -11,6 +11,7 @@ import { agreementView, filterAgreements, plafondTotals } from "@/lib/data/nonca
 import { NONCASH_TYPE_LABEL, type NonCashType } from "@/lib/noncash-input";
 import { CompanyGroup } from "../../intercompany/facilities/company-group";
 import { loadAgreements } from "./store";
+import { guaranteeSummary } from "./summary";
 
 export const metadata: Metadata = { title: "Fasilitas Non-Cash" };
 
@@ -22,6 +23,7 @@ export default async function NonCashAgreements({ searchParams }: { searchParams
   const asOf = today();
   const rows = filterAgreements((await loadAgreements()).map((r) => agreementView(r, asOf)), sp);
   const totals = plafondTotals(rows);
+  const summaryCard = await guaranteeSummary(rows);
   const banks = [...new Set(rows.map((r) => r.bank))].sort((a, b) => a.localeCompare(b)).map((bank) => {
     const own = rows.filter((r) => r.bank === bank);
     return { bank, own, totals: plafondTotals(own), summary: groupSummary(own.map((r) => ({ type: typeLabel(r.type), status: r.status, end: r.end }))) };
@@ -46,6 +48,7 @@ export default async function NonCashAgreements({ searchParams }: { searchParams
           SKBDN / LC, bank garansi, dan Fx Line. Tidak ada transaksi dan tidak ada perhitungan biaya pada versi ini. Total plafon hanya menghitung fasilitas aktif dan tidak pernah menjumlahkan USD dengan IDR.
         </Notice>
       </div>
+      {summaryCard}
       <Card className="p-5">
         <ListFilters placeholder="Cari bank atau nomor perjanjian" statuses={["DRAFT", "ACTIVE", "CLOSED"]} />
         <TableWrap className={LIST_WRAP}>

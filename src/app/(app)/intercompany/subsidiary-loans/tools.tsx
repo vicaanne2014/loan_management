@@ -40,6 +40,8 @@ export function ManualForm() {
           <div><Label required hint="angka, titik untuk desimal">Plafon</Label><input name="plafon" inputMode="decimal" required className={num} /></div>
           <div><Label required>Outstanding</Label><input name="outstanding" inputMode="decimal" required className={num} /></div>
           <div><Label required>Jatuh tempo</Label><input type="date" name="jatuh_tempo" required className={inputCls} /></div>
+          <div><Label>Jenis</Label><select name="jenis" className={inputCls}><option value="">— tidak diubah —</option><option value="REVOLVING">Revolving</option><option value="TERM_LOAN">Term Loan</option></select></div>
+          <div><Label hint="% p.a.">Margin</Label><input name="margin" inputMode="decimal" className={num} /></div>
           <div className="sm:col-span-2 flex items-center justify-between gap-3">
             <span className="text-[13px]">{state?.error ? <span className="text-pama-red">{state.error}</span> : state?.ok}</span>
             <SubmitButton pending={pending}>Simpan</SubmitButton>
@@ -59,7 +61,7 @@ export function CsvUpload() {
       <button type="button" onClick={() => ref.current?.showModal()} className={btn("warning")}><Upload size={16} /> Unggah CSV</button>
       <Modal title="Unggah rekap antar anak (CSV)" dialogRef={ref}>
         <Notice tone="blue" title="Format berkas">
-          UTF-8, pemisah koma, baris pertama judul kolom: <b>pemberi, penerima, mata_uang, plafon, outstanding, jatuh_tempo</b>. Angka memakai titik desimal tanpa pemisah ribuan,
+          UTF-8, pemisah koma, baris pertama judul kolom: <b>pemberi, penerima, mata_uang, plafon, outstanding, jatuh_tempo</b> (boleh ditambah <b>jenis, margin</b>). Angka memakai titik desimal tanpa pemisah ribuan,
           tanggal TTTT-BB-HH. Baris yang tidak valid ditolak dengan nomor baris dan alasannya, baris yang valid tetap disimpan. Baris tabel yang tidak ada di berkas tidak dihapus.
         </Notice>
         <form action={action} className="mt-3 flex gap-2">

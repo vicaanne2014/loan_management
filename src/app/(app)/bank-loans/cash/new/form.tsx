@@ -33,15 +33,12 @@ export function CashFacilityForm({ banks, edit }: { banks: { id: string; name: s
         </div>
       </Card>
       <Card className="p-6">
-        <SectionTitle sub="Satu baris per tingkat: batas rasio % ; tarif % per tahun. Urutkan dari batas tertinggi, baris terakhir harus 0. Contoh: 0 ; 0.10">Commitment fee</SectionTitle>
+        <SectionTitle sub="Fee = tarif × (hari / 360) × undrawn. Tarif ditentukan oleh persentase pemakaian. Satu baris per tingkat: batas pemakaian % ; tarif % per tahun.">Commitment fee</SectionTitle>
+        <input type="hidden" name="fee_basis" value="UTILIZATION" />
+        <p className="mb-3 text-[13px] text-muted">Berlaku untuk Revolving. Pada Term Loan tidak ada akrual commitment fee; pokok dicicil per tahun sesuai jadwal.</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2">
-            <Label hint="Kosongkan bila belum diputuskan Treasury. Maka kedua tabel wajib diisi dan hasilnya tampil berdampingan.">Dasar tarif</Label>
-            <select name="fee_basis" defaultValue={v.fee_basis} className={inputCls}><option value="">Belum ditetapkan</option><option value="UNDRAWN">Undrawn</option><option value="UTILIZATION">Utilisasi</option></select>
-          </div>
-          <div><Label>Tarif berdasar undrawn</Label><textarea name="tiers_undrawn" defaultValue={v.tiers_undrawn} rows={3} className={cx(inputCls, "h-auto py-2 font-mono")} placeholder="0 ; 0.10" /></div>
-          <div><Label>Tarif berdasar utilisasi</Label><textarea name="tiers_utilization" defaultValue={v.tiers_utilization} rows={3} className={cx(inputCls, "h-auto py-2 font-mono")} placeholder="0 ; 0.10" /></div>
-          <div className="sm:col-span-2"><Label hint="Bulan-tanggal, pisahkan dengan koma">Tanggal bayar fee</Label><input name="fee_payment_days" defaultValue={v.fee_payment_days} className={inputCls} placeholder="05-25, 11-25" /></div>
+          <div><Label required>Tarif per tingkat pemakaian</Label><textarea name="tiers_utilization" defaultValue={v.tiers_utilization ?? "80 ; 0.10\n50 ; 0.25\n0 ; 0.40"} rows={3} className={cx(inputCls, "h-auto py-2 font-mono")} /></div>
+          <div><Label hint="Bulan-tanggal, pisahkan dengan koma">Tanggal bayar fee</Label><input name="fee_payment_days" defaultValue={v.fee_payment_days} className={inputCls} placeholder="05-25, 11-25" /></div>
         </div>
       </Card>
       <Card className="p-6">

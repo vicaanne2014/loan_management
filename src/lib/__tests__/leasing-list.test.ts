@@ -60,7 +60,7 @@ const found = async (sp: Record<string, string>) => [...new Set((await render(sp
 
 describe("AC-1 nama menu dan kolom", () => {
   it.each(ROLES)("%s: sub menu Leasing bernama Fasilitas", (role) => {
-    expect(menuFor(role).find((g) => g.key === "leasing")!.items!.map((i) => i.label)).toEqual(["Fasilitas"]);
+    expect(menuFor(role).find((g) => g.key === "leasing")!.items!.map((i) => i.label)).toEqual(["Fasilitas", "Master Agreement"]);
   });
 
   it("tujuh kolom, tiap baris selebar tujuh, dikelompokkan per lembaga", async () => {

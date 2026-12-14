@@ -16,6 +16,8 @@ import { listFacilities } from "@/app/(app)/bank-loans/cash/store";
 import { loadAgreements } from "@/app/(app)/bank-loans/noncash-agreements/store";
 import { agreementView, filterAgreements } from "@/lib/data/noncash";
 import { NONCASH_TYPE_LABEL, type NonCashType } from "@/lib/noncash-input";
+import { ACCOUNTS } from "@/lib/calc/accrual";
+import { accrualLines, monthEndOf } from "@/lib/data/accrual";
 
 /** Seluruh ekspor Excel: /api/export/<jenis>[/<id>]?<filter>. Permission diperiksa per jenis (AM-16). */
 export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] }> }) {
@@ -128,6 +130,18 @@ export async function GET(req: Request, ctx: { params: Promise<{ slug: string[] 
           { header: "Tenor (bln)", key: "tenor", type: "int" }, { header: "Rate", key: "rate", type: "rate" }, { header: "Mulai", key: "start", type: "date" }, { header: "Status", key: "status" },
         ];
         return xlsxResponse(await buildXlsx({ title: "Daftar Fasilitas Leasing", columns: cols, rows, totals: ["financed", "outstanding"], totalsBy: "currency", printedBy: by, filters: JSON.stringify(sp) }), `leasing-${stamp}.xlsx`);
+      }
+      case "accrual": {
+        need("facility.read");
+        const month = /^20\d\d-(0[1-9]|1[0-2])$/.test(sp.month ?? "") ? sp.month : stamp.slice(0, 7);
+        const { lines } = await accrualLines(monthEndOf(month));
+        const rows = lines.map((l) => ({ ...l, type_l: ACCOUNTS[l.type].label, debit: ACCOUNTS[l.type].debit, credit: ACCOUNTS[l.type].credit }));
+        const cols: XCol[] = [
+          { header: "Jenis", key: "type_l", width: 20 }, { header: "Trading Partner", key: "partner" }, { header: "Nama", key: "partnerName", width: 28 }, { header: "Agreement", key: "agreement", width: 24 },
+          { header: "Sejak", key: "from", type: "date" }, { header: "Sampai", key: "to", type: "date" }, { header: "Hari", key: "days", type: "int" }, { header: "Mata Uang", key: "currency" },
+          { header: "Nilai Akrual", key: "amount", type: "money", width: 20 }, { header: "Akun Debit (PK 40)", key: "debit", width: 18 }, { header: "Akun Kredit (PK 50)", key: "credit", width: 18 },
+        ];
+        return xlsxResponse(await buildXlsx({ title: `Akrual Akhir Bulan ${month}`, columns: cols, rows, totals: ["amount"], totalsBy: "currency", printedBy: by }), `akrual-${month}.xlsx`);
       }
       case "working-paper": {
         need("transaction.read");

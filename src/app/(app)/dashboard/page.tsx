@@ -11,6 +11,8 @@ import { compact, date, money } from "@/lib/format";
 import { Badge, Card, CardBody, CardHead, cx, Notice, PageHeader, StatCard } from "@/components/ui";
 import { WibClock } from "@/components/ui/client";
 import { OutstandingByParty } from "@/components/charts";
+import { accrualCard, nonCashCard } from "./modules";
+import { ModuleSummary, ReminderAlert } from "./overview";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -30,6 +32,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const ccy = sp.ccy === "IDR" ? "IDR" : "USD";
   const sees = new Set(SEES[s.role]);
   const d = await dashboardData(ccy);
+  const money0 = (v: string) => `${ccy} ${compact(v)}`;
+  const modules = [
+    ...(sees.has("W2") ? [{ label: "Intercompany Loan", href: "/intercompany/facilities", value: money0(d.outstanding), caption: `${d.facilityCount} fasilitas` }] : []),
+    ...(sees.has("W6") ? [
+      { label: "Bank Loan Cash", href: "/bank-loans/cash", value: money0(d.bank.outstanding), caption: `${d.bank.count} fasilitas` },
+      { label: "Bank Loan Non-Cash", href: "/bank-loans/noncash-agreements", ...(await nonCashCard(ccy, d.today)) },
+    ] : []),
+    ...(sees.has("W7") ? [{ label: "Leasing", href: "/leasing", value: money0(d.leasing.outstanding), caption: `${d.leasing.count} kontrak` }] : []),
+    ...(sees.has("W5") ? [{ label: "Akrual & SAP", href: "/accrual", ...(await accrualCard(ccy, d.today)) }] : []),
+  ];
+  const reminders = d.reminders.filter((r) => sees.has(r.module === "bank" ? "W6" : r.module === "leasing" ? "W7" : "W4"));
 
   return (
     <>
@@ -56,6 +69,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           ))}
         </div>
       </div>
+
+      <ReminderAlert items={reminders} />
+      <ModuleSummary modules={modules} />
 
       {/* W1 Total Fasilitas + W2 Utilisasi */}
       <Card className="mb-5 p-6">

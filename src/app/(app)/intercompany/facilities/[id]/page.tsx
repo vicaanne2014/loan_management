@@ -113,6 +113,7 @@ export default async function FacilityDetail({ params, searchParams }: {
                 <form action={activateFacility}><input type="hidden" name="id" value={id} /><SubmitButton>Aktifkan</SubmitButton></form>
               </>
             )}
+            {f.status !== "DRAFT" && <LinkButton href={`/sap/intercompany/${id}`} variant="outline">Kirim ke SAP</LinkButton>}
             {f.status === "ACTIVE" && canWrite && <LinkButton href={`${base}/amendments/new`} variant="warning"><Plus size={15} /> Amandemen</LinkButton>}
             {["ACTIVE", "EXPIRED"].includes(f.status) && canTxn && <LinkButton href={`${base}/transactions/new`}><Plus size={15} /> Transaksi Baru</LinkButton>}
             {["ACTIVE", "EXPIRED"].includes(f.status) && canApprove && (

@@ -48,7 +48,7 @@ export async function saveSubsidiaryLoan(_prev: UploadState, fd: FormData): Prom
   const s = await requirePermission("facility.write");
   try {
     const raw: Record<string, string> = {};
-    for (const key of ["pemberi", "penerima", "mata_uang", "plafon", "outstanding", "jatuh_tempo"]) {
+    for (const key of ["pemberi", "penerima", "mata_uang", "plafon", "outstanding", "jatuh_tempo", "jenis", "margin"]) {
       const v = fd.get(key);
       raw[key] = typeof v === "string" ? v : "";
     }

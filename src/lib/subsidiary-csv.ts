@@ -4,6 +4,8 @@ export const MAX_ROWS = 5000;
 export const MAX_BYTES = 1_000_000;
 export const COLUMNS = ["pemberi", "penerima", "mata_uang", "plafon", "outstanding", "jatuh_tempo"] as const;
 
+export const OPTIONAL_COLUMNS = ["jenis", "margin"] as const;
+
 const PLAIN_NUMBER = /^\d+(\.\d+)?$/;
 const MAX_NAME = 200;
 const FORMULA_START = /^[=+\-@\t\r]/;
@@ -17,6 +19,8 @@ export type SubsidiaryInput = {
   maturity: string;
   lenderKey: string;
   borrowerKey: string;
+  loanType?: "REVOLVING" | "TERM_LOAN";
+  margin?: string;
 };
 
 export type RowResult = { line: number; ok: boolean; errors: string[]; value?: SubsidiaryInput };
@@ -75,11 +79,16 @@ export function validateSubsidiaryRow(raw: Record<string, string | undefined>): 
   if (plafond !== null && outstanding !== null && new Decimal(outstanding).gt(plafond)) errors.push("Outstanding melebihi plafon.");
   const maturity = (raw.jatuh_tempo ?? "").trim();
   if (!realDate(maturity)) errors.push("Tanggal jatuh tempo bukan tanggal yang valid. Isi dengan format TTTT-BB-HH.");
+  const jenis = (raw.jenis ?? "").trim().toUpperCase().replace(/[ -]/g, "_");
+  if (jenis && jenis !== "REVOLVING" && jenis !== "TERM_LOAN") errors.push("Jenis harus Revolving atau Term Loan.");
+  const margin = (raw.margin ?? "").trim();
+  if (margin && !(PLAIN_NUMBER.test(margin) && new Decimal(margin).lte(50))) errors.push("Margin harus angka persen 0 sampai 50.");
   if (errors.length || lender === null || borrower === null || plafond === null || outstanding === null) return { ok: false, errors };
   return {
     ok: true,
     value: {
       lender, borrower, currency: currency as "IDR" | "USD", plafond, outstanding, maturity, lenderKey: keyOf(lender), borrowerKey: keyOf(borrower),
+      ...(jenis ? { loanType: jenis as "REVOLVING" | "TERM_LOAN" } : {}), ...(margin ? { margin } : {}),
     },
   };
 }
@@ -146,7 +155,7 @@ export function readSubsidiaryCsv(input: string): CsvReport {
   const header = records[0].cells.map((c) => c.trim().toLowerCase());
   const repeated = header.find((c, i) => header.indexOf(c) !== i);
   if (repeated) return { fatal: `Judul kolom "${repeated}" ganda.`, rows: [] };
-  const unknown = header.find((c) => !(COLUMNS as readonly string[]).includes(c));
+  const unknown = header.find((c) => !([...COLUMNS, ...OPTIONAL_COLUMNS] as readonly string[]).includes(c));
   if (unknown !== undefined) return { fatal: `Judul kolom "${unknown}" tidak dikenal. Kolom yang dipakai: ${COLUMNS.join(", ")}.`, rows: [] };
   const missing = COLUMNS.filter((c) => !header.includes(c));
   if (missing.length) return { fatal: `Judul kolom ${missing.join(", ")} tidak ada. Kolom yang dipakai: ${COLUMNS.join(", ")}.`, rows: [] };

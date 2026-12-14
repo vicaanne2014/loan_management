@@ -9,6 +9,8 @@ import { act, errMsg, num, str, type FormState } from "@/lib/action";
 import { storeAttachment } from "@/lib/attachments";
 import { readXlsx } from "@/lib/excel";
 import { addMonths } from "@/lib/calc/engine";
+import { optional } from "@/lib/optional";
+import { quarterlySchedule } from "@/lib/calc/leasing";
 
 const D = (v: string) => new Decimal(v || 0);
 
@@ -21,9 +23,13 @@ export async function saveMaster(fd: FormData) {
     const code = str(fd, "code").toUpperCase();
     const name = str(fd, "name");
     if (!code || !name) throw new Error("Kode dan nama wajib diisi.");
-    const { error } = await db().from(table).insert({ code, name, created_by: s.user.id });
+    const id = str(fd, "id");
+    const contact = Object.fromEntries(["address", "pic_name", "pic_email"].map((k) => [k, str(fd, k) || null]).filter(([, v]) => id || v));
+    const { error } = id
+      ? await db().from(table).update({ code, name, ...contact, updated_at: new Date().toISOString(), updated_by: s.user.id }).eq("id", id)
+      : await db().from(table).insert({ code, name, ...contact, created_by: s.user.id });
     if (error) throw new Error(error.message.includes("duplicate") ? `Kode ${code} sudah dipakai.` : error.message);
-    return `${name} ditambahkan.`;
+    return id ? `${name} diperbarui.` : `${name} ditambahkan.`;
   });
 }
 
@@ -115,6 +121,51 @@ function leasingSchedule(start: string, financed: string, months: number, annual
   return out;
 }
 
+async function leasingUsed(agreementId: string) {
+  const res = await db().from("leasing_contract").select("financed_amount::text, leasing_installment(principal::text, paid_date)").eq("agreement_id", agreementId).eq("is_deleted", false);
+  if (res.error) throw new Error(res.error.message);
+  const rows = (res.data ?? []) as unknown as { financed_amount: string; leasing_installment: { principal: string; paid_date: string | null }[] }[];
+  return rows.reduce((total, c) => c.leasing_installment.filter((i) => i.paid_date).reduce((t, i) => t.minus(i.principal), total.plus(c.financed_amount)), D("0"));
+}
+
+export async function createLeasingAgreement(fd: FormData) {
+  const s = await requirePermission("facility.write");
+  await act("/leasing/agreements", async () => {
+    const row = {
+      lessor_id: str(fd, "lessor_id"), agreement_number: str(fd, "agreement_number"), currency_code: str(fd, "currency_code"),
+      plafond_amount: num(fd, "plafond_amount"), start_date: str(fd, "start_date"), end_date: str(fd, "end_date"), created_by: s.user.id,
+    };
+    if (Object.values(row).some((v) => !v)) throw new Error("Semua isian wajib diisi.");
+    if (!D(row.plafond_amount).gt(0)) throw new Error("Plafon harus lebih dari nol.");
+    if (row.end_date <= row.start_date) throw new Error("Tanggal akhir harus setelah tanggal mulai.");
+    const { error } = await db().from("leasing_agreement").insert(row);
+    if (error) throw new Error(/duplicate|unique/i.test(error.message) ? "Nomor agreement sudah dipakai." : error.message);
+    return "Master agreement tersimpan sebagai DRAFT. Centang approval untuk mengaktifkan.";
+  });
+}
+
+export async function approveLeasingAgreement(fd: FormData) {
+  const s = await requirePermission("facility.write");
+  await act("/leasing/agreements", async () => {
+    if (!fd.get("borrowing_ok") || !fd.get("boc_ok")) throw new Error("Borrowing Approval dan BOC Approval harus dicentang keduanya.");
+    const file = fd.get("file") as File | null;
+    if (!file?.size) throw new Error("Lampirkan dokumen persetujuan.");
+    await storeAttachment({ file, entityType: "LEASING_AGREEMENT", entityId: str(fd, "id"), category: "AGREEMENT", userId: s.user.id });
+    const { error } = await db().from("leasing_agreement")
+      .update({ borrowing_approval_ok: true, boc_approval_ok: true, status: "ACTIVE", updated_at: new Date().toISOString(), updated_by: s.user.id })
+      .eq("id", str(fd, "id")).eq("status", "DRAFT");
+    if (error) throw new Error(error.message);
+    return "Master agreement aktif.";
+  });
+}
+
+const serialsOf = (text: string) => text.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
+
+function firstDueOf(value: string, start: string) {
+  if (value && value <= start) throw new Error("Jatuh tempo pertama harus sesudah tanggal mulai.");
+  return value || undefined;
+}
+
 export async function createLeasing(_: FormState, fd: FormData): Promise<FormState> {
   const s = await requirePermission("facility.write");
   let id = "";
@@ -125,18 +176,35 @@ export async function createLeasing(_: FormState, fd: FormData): Promise<FormSta
     const rate = D(num(fd, "rate_pct")).div(100).toString();
     const row = {
       lessor_id: str(fd, "lessor_id"), contract_number: str(fd, "contract_number"), asset_description: str(fd, "asset_description"),
-      asset_serial: str(fd, "asset_serial") || null, fixed_asset_number: str(fd, "fixed_asset_number") || null, currency_code: str(fd, "currency_code"),
+      asset_serial: serialsOf(str(fd, "asset_serial")).join(", ") || null, fixed_asset_number: str(fd, "fixed_asset_number") || null, currency_code: str(fd, "currency_code"),
       acquisition_value: acq, down_payment: dp, financed_amount: D(acq).minus(dp).toFixed(4), tenor_months: months, interest_rate: rate,
       start_date: str(fd, "start_date"), status: "ACTIVE", created_by: s.user.id,
     };
     if (!row.lessor_id || !row.contract_number || !row.asset_description || !acq || !months || !row.start_date) throw new Error("Lembaga, nomor kontrak, aset, nilai, tenor, dan tanggal mulai wajib diisi.");
     if (D(dp).gte(acq)) throw new Error("Uang muka harus lebih kecil dari nilai perolehan.");
-    const { data, error } = await db().from("leasing_contract").insert(row).select("id").single();
+    const units = Number(num(fd, "unit_count") || 0);
+    if (units && serialsOf(str(fd, "asset_serial")).length > units) throw new Error(`Nomor seri lebih banyak daripada jumlah unit (${units}).`);
+    const master = await optional<{ id: string; status: string; currency_code: string; plafond_amount: string }>(
+      db().from("leasing_agreement").select("id, status, currency_code, plafond_amount::text"));
+    const extra: Record<string, string | number> = {};
+    if (master.ready) {
+      const agreement = master.rows.find((a) => a.id === str(fd, "agreement_id"));
+      if (!agreement || agreement.status !== "ACTIVE") throw new Error("Pilih master agreement yang sudah disetujui (Borrowing dan BOC Approval).");
+      if (agreement.currency_code !== row.currency_code) throw new Error(`Mata uang kontrak harus ${agreement.currency_code}, sama dengan master agreement.`);
+      const remaining = D(agreement.plafond_amount).minus(await leasingUsed(agreement.id));
+      if (D(row.financed_amount).gt(remaining)) throw new Error(`Pembiayaan melebihi sisa plafon master agreement (${remaining.toFixed(2)}).`);
+      extra.agreement_id = agreement.id;
+      for (const k of ["po_number", "pjb_number", "bast_date", "location"]) if (str(fd, k)) extra[k] = str(fd, k);
+      for (const k of ["unit_count", "ppn_amount", "deposit_amount"]) if (num(fd, k)) extra[k] = num(fd, k);
+    }
+    const { data, error } = await db().from("leasing_contract").insert({ ...row, ...extra }).select("id").single();
     if (error) throw new Error(error.message.includes("ux_leasing_contract") ? "Nomor kontrak sudah dipakai." : error.message);
     id = data.id;
     const agr = fd.get("file_agreement") as File;
     if (agr?.size) await storeAttachment({ file: agr, entityType: "LEASING", entityId: id, category: "AGREEMENT", userId: s.user.id });
-    let sched = leasingSchedule(row.start_date, row.financed_amount, months, rate, str(fd, "method") || "ANNUITY");
+    let sched = str(fd, "method") === "QUARTERLY"
+      ? quarterlySchedule(row.start_date, row.financed_amount, months, rate, firstDueOf(str(fd, "first_due"), row.start_date))
+      : leasingSchedule(row.start_date, row.financed_amount, months, rate, str(fd, "method") || "ANNUITY");
     const xl = fd.get("schedule_file") as File;
     if (xl?.size) {
       const { rows } = await readXlsx(xl, ["No", "Jatuh Tempo", "Pokok", "Bunga"]);

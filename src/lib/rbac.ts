@@ -137,8 +137,10 @@ export const MENU: MenuGroup[] = [
     key: "leasing", label: "Leasing", icon: "Truck",
     items: [
       { label: "Fasilitas", href: "/leasing", perm: "facility.read" },
+      { label: "Master Agreement", href: "/leasing/agreements", perm: "facility.read" },
     ],
   },
+  { key: "accrual", label: "Akrual & SAP", icon: "FileBarChart", href: "/accrual", perm: "facility.read" },
 ];
 
 export function allowed(role: Role, item: { perm?: Permission; roles?: Role[] }): boolean {

@@ -11,6 +11,7 @@ import { NONCASH_TYPE_LABEL, type NonCashType } from "@/lib/noncash-input";
 import { DocumentsCard } from "../../documents-card";
 import { closeNonCashAgreement, confirmNonCashAgreement, discardNonCashDraft, removeNonCashDocument, uploadNonCashDocument } from "../actions";
 import { loadAgreement } from "../store";
+import { UsageCard } from "../usage";
 
 export const metadata: Metadata = { title: "Detail Fasilitas Non-Cash" };
 
@@ -59,7 +60,7 @@ export default async function NonCashAgreementDetail({ params }: { params: Promi
       )}
       {v.ended && v.status === "ACTIVE" && <div className="mb-5"><Notice tone="yellow">Periode fasilitas berakhir {date(v.end)}. Periksa perpanjangan atau penutupan fasilitas.</Notice></div>}
       <Card>
-        <CardHead title="Ringkasan" sub="Dicatat dan dipantau saja. Tidak ada transaksi dan tidak ada perhitungan biaya." />
+        <CardHead title="Ringkasan" sub="Tidak ada bunga maupun commitment fee. Pemakaian dan fee instrumen dicatat di bawah." />
         <CardBody>
           <FieldGrid cols={4}>
             <Field label="Jenis">{NONCASH_TYPE_LABEL[v.type as NonCashType] ?? v.type}</Field>
@@ -72,6 +73,7 @@ export default async function NonCashAgreementDetail({ params }: { params: Promi
           </FieldGrid>
         </CardBody>
       </Card>
+      {v.status !== "DRAFT" && <UsageCard agreementId={id} type={v.type} currency={v.currency} plafond={v.plafond} active={v.status === "ACTIVE" && !v.ended} can={can} />}
       <DocumentsCard facilityId={id} documents={documents} editable={can && v.status === "DRAFT"} upload={uploadNonCashDocument} remove={removeNonCashDocument} />
     </>
   );

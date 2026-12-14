@@ -8,6 +8,7 @@ import { today } from "@/lib/today";
 import { Badge, Card, CardBody, CardHead, cx, inputCls, Label, Notice, PageHeader, TableWrap , DownloadLink } from "@/components/ui";
 import { ActionDialog } from "@/components/ui/client";
 import { changeConfig } from "../actions";
+import { ReminderByCategory } from "./reminders";
 
 export const metadata: Metadata = { title: "Konfigurasi Sistem" };
 
@@ -42,6 +43,7 @@ export default async function ConfigPage() {
         </Notice>
       </div>
       <div className="space-y-5">
+        <ReminderByCategory canWrite={canWrite} />
         {cats.map((cat) => (
           <Card key={cat}>
             <CardHead title={cat} />

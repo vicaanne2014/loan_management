@@ -6,7 +6,7 @@ import { today } from "@/lib/today";
 import { addDays, daysBetween } from "@/lib/calc/engine";
 import { drawdownLabelsFor } from "@/lib/data/txn";
 import { loadCashInputs } from "@/lib/data/bank-cash-load";
-import { bankSummary } from "@/lib/data/bank-cash-overview";
+import { bankDueItems, bankSummary } from "@/lib/data/bank-cash-overview";
 
 const D = (v: unknown) => new Decimal((v as string) ?? 0);
 
@@ -14,6 +14,12 @@ export type DueItem = {
   facilityId: string; agreement: string; party: string; trancheNo: number; drawdownLabel: string; dueDate: string; days: number;
   outstanding: string; currency: string; kind: "overdue" | "upcoming";
 };
+
+export type Reminder = {
+  key: string; module: "interco" | "bank" | "leasing"; href: string; party: string; ref: string; dueDate: string; days: number; currency: string; amount: string | null;
+};
+
+const REMIND_DAYS = 14;
 
 export async function dashboardData(ccy: string) {
   const t = today();
@@ -28,7 +34,7 @@ export async function dashboardData(ccy: string) {
   const facilities = ((facRes.data ?? []) as unknown as Facility[]);
   const fac = facilities.filter((f) => f.currency_code === ccy && f.status !== "DRAFT");
   const facById = new Map(facilities.map((f) => [f.id, f]));
-  const tranches = ((trRes.data ?? []) as unknown as Tranche[]).filter((x) => facById.get(x.facility_id)?.currency_code === ccy);
+  const tranches = ((trRes.data ?? []) as unknown as Tranche[]).filter((x) => facById.has(x.facility_id));
 
   const sum = (xs: Decimal[]) => xs.reduce((a, b) => a.plus(b), new Decimal(0));
   const plafond = sum(fac.map((f) => D(f.plafond_amount)));
@@ -47,11 +53,19 @@ export async function dashboardData(ccy: string) {
 
   const labels = await drawdownLabelsFor(tranches.map((x) => x.facility_id));
   const due: DueItem[] = [];
+  const reminders: Reminder[] = []; // semua mata uang
   for (const tr of tranches) {
     if (tr.status !== "OPEN" || !tr.last_period_end) continue;
     const f = facById.get(tr.facility_id)!;
     const days = daysBetween(t, tr.last_period_end);
     if (days > 90) continue;
+    if (days <= REMIND_DAYS) {
+      reminders.push({
+        key: `i:${f.id}:${tr.tranche_no}`, module: "interco", href: `/intercompany/facilities/${f.id}`, party: f.short_name ?? f.party_name,
+        ref: `${f.agreement_number} · ${labels.get(tr.id)!}`, dueDate: tr.last_period_end, days, currency: f.currency_code, amount: tr.outstanding_principal,
+      });
+    }
+    if (f.currency_code !== ccy) continue;
     due.push({
       facilityId: f.id, agreement: f.agreement_number, party: f.short_name ?? f.party_name, trancheNo: tr.tranche_no, drawdownLabel: labels.get(tr.id)!,
       dueDate: tr.last_period_end, days, outstanding: tr.outstanding_principal, currency: f.currency_code,
@@ -85,7 +99,21 @@ export async function dashboardData(ccy: string) {
     }
   }
 
+  for (const b of bankDueItems(cashInputs, t)) {
+    if (b.kind === "FACILITY_END" || b.days > REMIND_DAYS) continue;
+    reminders.push({ key: `b:${b.key}`, module: "bank", href: `/bank-loans/cash/${b.facilityId}`, party: b.bank, ref: b.agreement, dueDate: b.due, days: b.days, currency: b.currency, amount: b.amount });
+  }
+  for (const l of (leaseRes.data ?? []) as unknown as { id: string; contract_number: string; currency_code: string; lessor: { name: string }; leasing_installment: Inst[] }[]) {
+    for (const s of l.leasing_installment) {
+      const days = daysBetween(t, s.due_date);
+      if (s.paid_date || days > REMIND_DAYS) continue;
+      reminders.push({ key: `l:${l.id}:${s.due_date}`, module: "leasing", href: `/leasing/${l.id}`, party: l.lessor.name, ref: l.contract_number, dueDate: s.due_date, days, currency: l.currency_code, amount: D(s.principal).plus(D(s.interest)).toFixed(4) });
+    }
+  }
+  reminders.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
   return {
+    reminders,
     today: t,
     facilityCount: fac.length,
     activeCount: fac.filter((f) => f.status === "ACTIVE").length,

@@ -57,20 +57,21 @@ export async function saveSubsidiaryRows(values: SubsidiaryInput[], userId: stri
 
   for (const [index, v] of values.entries()) {
     const found = existing.get(`${v.lenderKey}|${v.borrowerKey}|${v.currency}`);
+    const extra = { ...(v.loanType ? { loan_type: v.loanType } : {}), ...(v.margin ? { margin_pct: v.margin } : {}) };
     if (found) {
-      if (sameAmount(found.plafond_amount, v.plafond) && sameAmount(found.outstanding_amount, v.outstanding) && found.maturity_date === v.maturity) {
+      if (sameAmount(found.plafond_amount, v.plafond) && sameAmount(found.outstanding_amount, v.outstanding) && found.maturity_date === v.maturity && !Object.keys(extra).length) {
         result.unchanged++;
         continue;
       }
       const res = await db().from("subsidiary_loan_summary")
-        .update({ plafond_amount: v.plafond, outstanding_amount: v.outstanding, maturity_date: v.maturity, updated_at: new Date().toISOString(), updated_by: userId })
+        .update({ ...extra, plafond_amount: v.plafond, outstanding_amount: v.outstanding, maturity_date: v.maturity, updated_at: new Date().toISOString(), updated_by: userId })
         .eq("id", found.id);
       if (res.error) result.failures.push({ index, message: res.error.message });
       else result.updated++;
       continue;
     }
     const res = await db().from("subsidiary_loan_summary").insert({
-      lender_name: v.lender, borrower_name: v.borrower, lender_key: v.lenderKey, borrower_key: v.borrowerKey, currency_code: v.currency,
+      ...extra, lender_name: v.lender, borrower_name: v.borrower, lender_key: v.lenderKey, borrower_key: v.borrowerKey, currency_code: v.currency,
       plafond_amount: v.plafond, outstanding_amount: v.outstanding, maturity_date: v.maturity, created_by: userId,
     });
     if (res.error) {

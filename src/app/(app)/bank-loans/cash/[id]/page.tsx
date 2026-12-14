@@ -1,15 +1,16 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Pencil, Percent, Undo2 } from "lucide-react";
+import { Hourglass, Landmark, Pencil, Percent, Undo2, Wallet } from "lucide-react";
 import { pageGuard, hasPerm } from "@/lib/session";
 import { today } from "@/lib/today";
 import { listDocuments } from "@/lib/draft-documents";
 import { date, money, pct } from "@/lib/format";
 import { BANK_FIELD_LABEL, showBankChange } from "@/lib/bank-amendment-text";
 import {
-  Badge, Card, CardBody, CardHead, cx, Field, FieldGrid, inputCls, Label, LinkButton, Notice, PageHeader, StatusBadge, TableWrap,
+  Badge, Card, CardBody, CardHead, cx, Field, FieldGrid, inputCls, Label, LinkButton, Notice, PageHeader, StatCard, StatusBadge, TableWrap, Tabs,
 } from "@/components/ui";
 import { ActionDialog, SubmitButton } from "@/components/ui/client";
+import { bankTermSchedule } from "@/lib/calc/bank-term";
 import { DocumentsCard } from "../../documents-card";
 import { confirmCashFacility, discardCashDraft, recordCashEvent, removeCashDocument, reverseCashEvent, uploadCashDocument } from "../actions";
 import { loadDetail } from "../store";
@@ -40,7 +41,9 @@ function Box({ title, children }: { title: string; children: React.ReactNode }) 
   );
 }
 
-export default async function CashFacilityDetail({ params }: { params: Promise<{ id: string }> }) {
+const TABS = ["kertas-kerja", "jadwal", "riwayat", "lampiran"];
+
+export default async function CashFacilityDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ tab?: string }> }) {
   const s = await pageGuard("facility.read");
   const { id } = await params;
   const d = await loadDetail(id, today());
@@ -51,6 +54,17 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
   const drawdowns = d.replay.drawdowns;
   const choices = drawdowns.map((x) => ({ id: x.id, label: `${date(x.periods[0]?.start ?? "")} · ${money(x.principal, 0)} · ${x.tenor}${x.repaidOn ? " · lunas" : ""}` }));
   const hidden = { facility_id: id, seen: String(d.lastSeq) };
+  const termLoan = d.facilityType === "TERM_LOAN";
+  const asked = (await searchParams)?.tab ?? (d.status === "DRAFT" ? "lampiran" : "kertas-kerja");
+  const tab = TABS.includes(asked) && (asked !== "jadwal" || termLoan) ? asked : "kertas-kerja";
+  const tabs = [
+    { key: "kertas-kerja", label: "Kertas Kerja" }, ...(termLoan ? [{ key: "jadwal", label: "Jadwal" }] : []),
+    { key: "riwayat", label: "Info & Riwayat" }, { key: "lampiran", label: "Persetujuan & Lampiran" },
+  ].map((x) => ({ ...x, href: `/bank-loans/cash/${id}?tab=${x.key}` }));
+  const plans = termLoan ? drawdowns.map((x) => ({
+    id: x.id, start: x.periods[0]?.start ?? d.start, amount: x.principal,
+    rows: bankTermSchedule({ start: x.periods[0]?.start ?? d.start, end: d.end, amount: x.principal, rate: x.periods.findLast((p) => p.interest !== null)?.effectiveRate ?? null }),
+  })) : [];
 
   return (
     <>
@@ -67,7 +81,7 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
               </>
             )}
             {hasPerm(s, "facility.write") && d.canAmend && <LinkButton href={`/bank-loans/cash/${id}/amend`} variant="outline"><Pencil size={16} /> Amandemen</LinkButton>}
-            <LinkButton href={`/bank-loans/cash/${id}/fee`} variant="outline"><Percent size={16} /> Commitment fee</LinkButton>
+            {!termLoan && <LinkButton href={`/bank-loans/cash/${id}/fee`} variant="outline"><Percent size={16} /> Commitment fee</LinkButton>}
           </>
         }
       />
@@ -88,6 +102,14 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
           </Notice>
         </div>
       )}
+      <div className="mb-5 grid gap-4 sm:grid-cols-3">
+        <StatCard label="Plafon" value={money(d.plafond, 0)} caption={`${d.currency} · ${termLoan ? "Term Loan" : "Revolving"}`} icon={<Landmark size={20} />} tone="yellow" />
+        <StatCard label="Outstanding" value={money(d.outstanding, 0)} caption={`Utilisasi ${money(d.utilizationPct)}%`} icon={<Wallet size={20} />} tone="blue" />
+        <StatCard label="Undrawn" value={money(d.undrawn, 0)} caption={termLoan ? "Plafon − total penarikan" : "Plafon − outstanding"} icon={<Hourglass size={20} />} tone="purple" />
+      </div>
+      <Tabs tabs={tabs} active={tab} />
+      {tab === "riwayat" && (
+        <>
       <Card>
         <CardHead title="Ringkasan" sub={`Per ${date(today())}`} />
         <CardBody>
@@ -103,8 +125,6 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
           </FieldGrid>
         </CardBody>
       </Card>
-
-      <DocumentsCard facilityId={id} documents={documents} editable={can && d.status === "DRAFT"} upload={uploadCashDocument} remove={removeCashDocument} />
 
       <Card className="mt-5">
         <CardHead title="Versi fasilitas" sub="Syarat berlaku sejak tanggal berlakunya. Transaksi lama tidak dihitung ulang." />
@@ -131,6 +151,69 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
         </CardBody>
       </Card>
 
+      <Card className="mt-5">
+        <CardHead title="Riwayat transaksi" sub="Transaksi tidak pernah dihapus. Koreksi dicatat sebagai baris baru." />
+        <CardBody>
+          <TableWrap>
+            <table className="tbl">
+              <thead><tr><th>#</th><th>Tanggal</th><th>Jenis</th><th>Rincian</th><th>Status</th>{can && <th />}</tr></thead>
+              <tbody>
+                {d.events.map((e) => (
+                  <tr key={e.id} className={cx(e.reversed && "text-muted line-through")}>
+                    <td>{e.seq}</td>
+                    <td>{date(e.date)}</td>
+                    <td>{TYPE_LABEL[e.type] ?? e.type}</td>
+                    <td className="text-[13px]">
+                      {[e.amount && money(e.amount), e.tenor, e.benchmarkRate && `rate ${pct(e.benchmarkRate, 4)}`, e.periodStart && `periode ${date(e.periodStart)}`].filter(Boolean).join(" · ")}
+                    </td>
+                    <td>{e.reversed ? <Badge tone="gray">Dibalik</Badge> : e.type === "REVERSAL" ? <Badge tone="blue">Koreksi</Badge> : null}{e.lockedReason && <span className="text-[12px] text-muted">Bulan ditutup</span>}</td>
+                    {can && (
+                      <td className="text-right">
+                        {e.reversible && (
+                          <ActionDialog trigger={<><Undo2 size={14} /> Koreksi</>} triggerVariant="outline" triggerSize="sm" variant="danger" title="Koreksi transaksi ini?"
+                            description="Transaksi tidak dihapus. Sistem mencatat baris pembalik dan menghitung ulang. Ditolak bila transaksi lain bergantung padanya; koreksi transaksi yang lebih baru dulu."
+                            action={reverseCashEvent} hidden={{ ...hidden, event_id: e.id }} confirmLabel="Koreksi" />
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        </CardBody>
+      </Card>
+        </>
+      )}
+      {tab === "jadwal" && (
+        <>
+      {plans.map((plan) => (
+        <Card key={plan.id} className="mb-5">
+          <CardHead title={`Jadwal angsuran term loan — drawdown ${date(plan.start)}`} sub={`${d.currency} ${money(plan.amount)} · pokok dibagi rata per tahun · bunga memakai rate terakhir yang diisi`} />
+          <CardBody>
+            <TableWrap>
+              <table className="tbl">
+                <thead><tr><th>Ke-</th><th>Jatuh tempo</th><th className="r">Hari</th><th className="r">Sisa pokok awal</th><th className="r">Pokok</th><th className="r">Bunga</th><th className="r">Total</th></tr></thead>
+                <tbody>
+                  {plan.rows.map((r) => (
+                    <tr key={r.no}><td>{r.no}</td><td>{date(r.due)}</td><td className="r">{r.days}</td><td className="r">{money(r.opening)}</td><td className="r">{money(r.principal)}</td><td className="r">{money4(r.interest)}</td><td className="r font-medium">{money4(r.total)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableWrap>
+          </CardBody>
+        </Card>
+      ))}
+          {!plans.length && <Notice tone="blue">Jadwal terbentuk setelah ada drawdown.</Notice>}
+        </>
+      )}
+      {tab === "lampiran" && (
+        <>
+      <DocumentsCard facilityId={id} documents={documents} editable={can && d.status === "DRAFT"} upload={uploadCashDocument} remove={removeCashDocument} />
+        </>
+      )}
+      {tab === "kertas-kerja" && (
+        <>
       {drawdowns.map((x) => (
         <Card key={x.id} className="mt-5">
           <CardHead title={`Drawdown ${date(x.periods[0]?.start ?? "")}`} sub={`${d.currency} ${money(x.principal)} · tenor ${x.tenor}${x.repaidOn ? ` · lunas ${date(x.repaidOn)}` : ""}`} />
@@ -222,38 +305,8 @@ export default async function CashFacilityDetail({ params }: { params: Promise<{
         </Card>
       )}
 
-      <Card className="mt-5">
-        <CardHead title="Riwayat transaksi" sub="Transaksi tidak pernah dihapus. Koreksi dicatat sebagai baris baru." />
-        <CardBody>
-          <TableWrap>
-            <table className="tbl">
-              <thead><tr><th>#</th><th>Tanggal</th><th>Jenis</th><th>Rincian</th><th>Status</th>{can && <th />}</tr></thead>
-              <tbody>
-                {d.events.map((e) => (
-                  <tr key={e.id} className={cx(e.reversed && "text-muted line-through")}>
-                    <td>{e.seq}</td>
-                    <td>{date(e.date)}</td>
-                    <td>{TYPE_LABEL[e.type] ?? e.type}</td>
-                    <td className="text-[13px]">
-                      {[e.amount && money(e.amount), e.tenor, e.benchmarkRate && `rate ${pct(e.benchmarkRate, 4)}`, e.periodStart && `periode ${date(e.periodStart)}`].filter(Boolean).join(" · ")}
-                    </td>
-                    <td>{e.reversed ? <Badge tone="gray">Dibalik</Badge> : e.type === "REVERSAL" ? <Badge tone="blue">Koreksi</Badge> : null}{e.lockedReason && <span className="text-[12px] text-muted">Bulan ditutup</span>}</td>
-                    {can && (
-                      <td className="text-right">
-                        {e.reversible && (
-                          <ActionDialog trigger={<><Undo2 size={14} /> Koreksi</>} triggerVariant="outline" triggerSize="sm" variant="danger" title="Koreksi transaksi ini?"
-                            description="Transaksi tidak dihapus. Sistem mencatat baris pembalik dan menghitung ulang. Ditolak bila transaksi lain bergantung padanya; koreksi transaksi yang lebih baru dulu."
-                            action={reverseCashEvent} hidden={{ ...hidden, event_id: e.id }} confirmLabel="Koreksi" />
-                        )}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableWrap>
-        </CardBody>
-      </Card>
+        </>
+      )}
     </>
   );
 }
