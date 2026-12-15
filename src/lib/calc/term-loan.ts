@@ -20,7 +20,7 @@ type Priced = { base: string | null; margin: string; rate: string | null; rateDa
 
 export type AccrualPeriod = Priced & {
   key: string; start: string; end: string; days: number; opening: string; repaid: string;
-  interest: string; paid: boolean; closing: string; segments: Segment[];
+  interest: string; capitalized: string; paid: boolean; closing: string; segments: Segment[];
 };
 
 export type Installment = Priced & {
@@ -42,6 +42,8 @@ type Repayment = { date: string; amount: Decimal };
 const D = (v: string | Decimal) => new Decimal(v || 0);
 const r4 = (v: Decimal) => v.toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
 const ZERO = new Decimal(0);
+/** Bunga yang digulung ke pokok sudah dipotong PPh (catatan Irma, lembar "B setelah PPh" contoh ASA). */
+const PPH = "0.15";
 
 function anniversaries(from: string, until: string): { start: string; end: string }[] {
   const out: { start: string; end: string }[] = [];
@@ -119,10 +121,11 @@ export function termSchedule(input: TermInput): TermSchedule {
       const interest = interestOn(step.weighted, priced);
       const key = `${d.id}:${end}`;
       const paid = input.paid.has(key);
-      balance = paid ? step.balance : step.balance.plus(interest);
+      const capitalized = paid ? ZERO : r4(interest.times(D("1").minus(PPH)));
+      balance = step.balance.plus(capitalized);
       return {
         ...priced, key, start, end, days: daysBetween(start, end), opening: opening.toFixed(4), repaid: step.repaid.toFixed(4),
-        interest: interest.toFixed(4), paid, closing: balance.toFixed(4), segments: step.segments,
+        interest: interest.toFixed(4), capitalized: capitalized.toFixed(4), paid, closing: balance.toFixed(4), segments: step.segments,
       };
     });
     return { id: d.id, date: d.date, amount: D(d.amount).toFixed(4), periods, atPouring: balance.toFixed(4) };

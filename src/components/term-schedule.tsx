@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Decimal from "decimal.js";
+import { addMonths } from "@/lib/calc/engine";
 import { periodStarts, termSchedule, type TermInput, type TermRate, type TermSchedule } from "@/lib/calc/term-loan";
 import { rateBasedDate } from "@/lib/calc/engine";
 import { resolveRate } from "@/lib/data/rates";
@@ -25,7 +26,7 @@ export function termSettings(query: Query): TermSettings {
     return fallback;
   };
   const pouringDate = pick(query.pouring, isDay, String, DEFAULT_POURING);
-  const firstDue = pick(query.first, (v) => isDay(v) && v >= pouringDate, String, pouringDate);
+  const firstDue = pick(query.first, (v) => isDay(v) && v >= pouringDate, String, addMonths(pouringDate, 12));
   const installments = pick(query.n, (v) => /^\d{1,2}$/.test(v) && Number(v) >= 1 && Number(v) <= 40, Number, DEFAULT_COUNT);
   return { pouringDate, firstDue, installments, paid: [...new Set(String(query.paid ?? "").split(",").filter((k) => /^[^:]+:\d{4}-\d\d-\d\d$/.test(k)))], corrected };
 }
@@ -100,9 +101,9 @@ export function TermScheduleView({ view, base, labels, ccy, benchmark, endDate }
         <ul className="list-disc space-y-0.5 pl-5">
           <li>Bunga per penarikan = pokok × (suku bunga acuan 1 tahun {BENCHMARK_LABEL[benchmark] ?? benchmark} + margin) × hari ÷ 360.</li>
           <li>Periode tahunan sejak tanggal penarikan; suku bunga acuan diambil dua hari kerja sebelum tiap periode.</li>
-          <li>Bunga yang tidak ditandai dibayar menjadi pokok di akhir periode dan pada pouring date.</li>
+          <li>Bunga yang tidak ditandai dibayar, setelah dipotong PPh 15%, menjadi pokok di akhir periode dan pada pouring date.</li>
           <li>Pada pouring date semua penarikan dijumlahkan, pokok dibagi rata per angsuran tahunan; bunga setelahnya dibayar bersama angsuran dengan margin fasilitas.</li>
-          <li>Angka bunga bruto, sebelum PPh. Pelunasan dipercepat tanpa penalti.</li>
+          <li>Kolom Bunga bruto, sebelum PPh. Pelunasan dipercepat tanpa penalti. Angsuran pertama bawaan: setahun setelah pouring date.</li>
           <li>Pelunasan pokok terposting dihitung sebagai pengurang pokok, bukan sebagai pembayaran angsuran.</li>
           <li>Pembayaran bunga yang sudah tercatat tidak dibaca; tandai sendiri periode yang bunganya dibayar penuh.</li>
           <li>Tanda &quot;proyeksi&quot; = periode belum mulai, memakai suku bunga terakhir yang ada.</li>
@@ -146,7 +147,7 @@ export function TermScheduleView({ view, base, labels, ccy, benchmark, endDate }
                     <td><Rate row={p} /></td>
                     <td className="r">{money(p.interest)}</td>
                     <td>
-                      <span className="block">{p.paid ? "Dibayar" : "Ditambahkan ke pokok"}</span>
+                      <span className="block">{p.paid ? "Dibayar" : `Ditambahkan ke pokok ${money(p.capitalized)}`}</span>
                       <Link
                         scroll={false}
                         href={href(p.paid ? marked.filter((k) => k !== p.key) : [...marked, p.key])}

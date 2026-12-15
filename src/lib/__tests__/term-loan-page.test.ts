@@ -73,8 +73,8 @@ describe("AC-1 periode sebelum pouring date", () => {
   it("tiap penarikan: periode, pokok, suku bunga, hari, bunga, pokok akhir; draft dan reversal tidak ikut", async () => {
     const html = await render();
     const a = text(region(html, "Penarikan 16 Jul 2026"));
-    for (const part of ["16 Jul 2026 – 16 Jul 2027", "365", "8.000.000,00", "3,69% + 1,5% = 5,19%", "420.966,67", "8.420.966,67", "169", "205.169,84", "8.626.136,50"]) expect(a).toContain(part);
-    expect(text(region(html, "Penarikan 07 Sep 2026"))).toContain("4.280.896,65");
+    for (const part of ["16 Jul 2026 – 16 Jul 2027", "365", "8.000.000,00", "3,69% + 1,5% = 5,19%", "420.966,67", "357.821,67", "8.357.821,67", "169", "203.631,36", "8.530.908,32"]) expect(a).toContain(part);
+    expect(text(region(html, "Penarikan 07 Sep 2026"))).toContain("4.238.313,35");
     expect(html).not.toContain("1.111.111");
     expect(html).not.toContain("2.222.222");
     expect(data.asked).toContainEqual(["INDONIA", "2026-07-14", 365]);
@@ -95,11 +95,11 @@ describe("AC-1 periode sebelum pouring date", () => {
 describe("AC-2 jadwal angsuran", () => {
   it("total pada pouring date dibagi 5, berakhir nol", async () => {
     const html = await render();
-    expect(text(html)).toContain("Total pokok pada 01 Jan 2028 USD 12.907.033,15");
+    expect(text(html)).toContain("Total pokok pada 01 Jan 2028 USD 12.769.221,68");
     const s = schedule(html);
-    for (const part of ["01 Jan 2028", "01 Jan 2032", "2.581.406,63"]) expect(s).toContain(part);
+    for (const part of ["01 Jan 2029", "01 Jan 2033", "2.553.844,34"]) expect(s).toContain(part);
     expect([...region(html, "Jadwal angsuran").matchAll(/<tr[^]*?<\/tr>/g)]).toHaveLength(7);
-    expect(s).toMatch(/Total 0,00 12\.907\.033,15/);
+    expect(s).toMatch(/Total 0,00 12\.769\.221,68/);
   });
 });
 
@@ -109,7 +109,7 @@ describe("AC-3 pengaturan", () => {
     const form = /<form[^>]*aria-label="Pengaturan jadwal"[^]*?<\/form>/.exec(html)![0];
     expect(form).toMatch(/name="tab" value="jadwal"/);
     expect(form).toMatch(/name="pouring"[^>]*value="2028-01-01"/);
-    expect(form).toMatch(/name="first"[^>]*value="2028-01-01"/);
+    expect(form).toMatch(/name="first"[^>]*value="2029-01-01"/);
     expect(form).toMatch(/name="n"[^>]*value="5"/);
     expect(form).not.toContain('method="post"');
   });
@@ -129,7 +129,7 @@ describe("AC-3 pengaturan", () => {
     expect(href).toContain("n=4");
     expect(href).toContain("tab=jadwal");
     const paid = await render({ paid: "a:2027-07-16,zzz" });
-    expect(text(paid)).toContain("USD 12.475.809,98");
+    expect(text(paid)).toContain("USD 12.403.989,69");
     const undo = toggle(paid, "Batalkan tanda dibayar 16 Jul 2026 – 16 Jul 2027 Penarikan 16 Jul 2026");
     expect(undo).not.toContain("paid=");
   });
@@ -138,7 +138,7 @@ describe("AC-3 pengaturan", () => {
     for (const bad of [{ pouring: "2028-02-31" }, { pouring: "9999-01-01" }, { first: "2027-01-01" }, { n: "0" }, { n: "abc" }] as Record<string, string>[]) {
       const html = await render(bad);
       expect(text(html), JSON.stringify(bad)).toContain("Isian tidak sah");
-      expect(schedule(html)).toContain("01 Jan 2028");
+      expect(schedule(html)).toContain("01 Jan 2029");
     }
     expect(text(await render())).not.toContain("Isian tidak sah");
   });
@@ -151,6 +151,7 @@ describe("AC-4 kejujuran tampilan", () => {
   });
 
   it("jadwal melewati akhir fasilitas diberi peringatan", async () => {
+    data.facility.end_date = "2033-12-31";
     expect(text(await render())).not.toContain("melewati akhir fasilitas");
     data.facility.end_date = "2028-03-31";
     expect(text(await render())).toContain("melewati akhir fasilitas (31 Mar 2028)");
